@@ -1,17 +1,4 @@
-// cim_neurohdc_top.sv - Phase 3 integration: the Phase 1E SNN (snn_top, UNCHANGED) -> 20-bit spike waist -> Phase 2 HDC query -> Phase 4 margin exit.
-//
-//   events --> [snn_top] --spike_o / spike_valid_o / spike_tstep_o--> [hdc_query] --top1, top2, idx--> [exit_ctrl] --> prediction
-//                  ^ ingest_en_i = external enable AND NOT (query busy) AND NOT (exited)         <------------- the handshake
-//
-// Handshake (no FIFO). snn_top presents each timestep's spike vector with a one-cycle strobe and has no "ready" input; what it has is the event-intake gate ingest_en_i. The
-// integration drives it low from the strobe cycle until the query stage has scored the timestep and the exit decision is taken (busy_o: strobe + 5 cycles), and for good after
-// an exit. So (a) the query consumes timestep t's spikes before any event of timestep t+1 is accepted (the spike register could not change anyway before the next EMIT, which
-// needs >= N_e accepted events), (b) after the exit decision NO further event is accepted - the saving is real - and (c) nothing is ever buffered: back-pressure reaches the
-// event source through ev_ready_o exactly as in 1E. A FIFO would only be needed if the source could not be stalled (a live sensor); that is a system decision, not a handshake need.
-//
-// After an early exit snn_top is parked in its INGEST state with the intake closed (both arrays idle: no read, no accumulate). 1E's controller has no abort, so the next sample
-// needs a reset of this module and a weight reload (the weights are a ReRAM image in the real part; in this model the reload is the shift-in of weight_load). The
-// testbench accounts that separately; adding an abort input to snn_ctrl is the recorded follow-up (2 states) and is out of scope here (1E RTL unchanged).
+// cim_neurohdc_top.sv - chip top: SNN -> spike vector -> HDC query -> prediction.
 import cim_neurohdc_pkg::N_NEURONS;
 import cim_neurohdc_pkg::N_PARALLEL_COLS_DEFAULT;
 import cim_neurohdc_pkg::N_TIMESTEPS;
@@ -52,7 +39,7 @@ module cim_neurohdc_top #(
 ) (
     input  logic                         clk_i,
     input  logic                         rst_n_i,
-    // configuration: 0..31 -> snn_top registers, CFG_THETA / CFG_EXIT_EN -> this module
+    // configuration
     input  logic                         cfg_we_i,
     input  logic [  W_TOP_CFG_ADDR-1:0]  cfg_addr_i,
     input  logic [      W_CFG_DATA-1:0]  cfg_data_i,
@@ -69,11 +56,11 @@ module cim_neurohdc_top #(
     // run control and the AER stream
     input  logic                         start_i,
     input  logic                         ingest_en_i,
-    input  logic                         abort_i,              // one-cycle request: drop the sample in progress (or an early-exited one), keep the weights and class image
+    input  logic                         abort_i,  // one-cycle request
     input  logic                         ev_valid_i,
     input  logic [          W_AER-1:0]   ev_aer_i,
     output logic                         ev_ready_o,
-    input  logic [          N_XL-1:0]    evx_valid_i,          // extra lanes: the next events of the stream, consumed together with lane 0 (a prefix of the lanes) or not at all
+    input  logic [          N_XL-1:0]    evx_valid_i,  // extra lanes: the next events, consumed with lane 0
     input  logic [   N_XL*W_AER-1:0]     evx_aer_i,
     output logic [          N_XL-1:0]    evx_ready_o,
     // result
@@ -81,7 +68,7 @@ module cim_neurohdc_top #(
     output logic [        W_CLASS-1:0]   pred_o,
     output logic [         W_TADDR-1:0]  pred_tstep_o,
     output logic                         pred_early_o,
-    output logic                         inf_done_o,           // level: the inference has ended (exit or last timestep scored)
+    output logic                         inf_done_o,  // level: the inference has ended
     // the spike waist and the per-timestep decision (testbench / instrumentation)
     output logic [       N_NEURONS-1:0]  spike_o,
     output logic                         spike_valid_o,
@@ -117,14 +104,14 @@ module cim_neurohdc_top #(
     // HDC instrumentation
     output logic [          W_AGREE-1:0] q_rows_gated_o,
     output logic [         W_STAT-1:0]   q_reads_o,
-    output logic [         W_STAT-1:0]   cyc_query_o,       // cycles the SNN intake was held by the query stage / the exit
-    output logic [         W_STAT-1:0]   cyc_inf_o,         // cycles from start_i to the prediction strobe
+    output logic [         W_STAT-1:0]   cyc_query_o,  // cycles the SNN intake was held by the query stage / the exit
+    output logic [         W_STAT-1:0]   cyc_inf_o,  // cycles from start_i to the prediction strobe
     output logic [         W_STAT-1:0]   events_ingested_o,
-    output logic [                  7:0] assert_fail_o,     // snn_top's 8 sticky bits (one per 1E block)
-    output logic                         hdc_assert_fail_o   // the query stage's sticky bit
+    output logic [                  7:0] assert_fail_o,  // snn_top's 8 sticky bits (one per 1E block)
+    output logic                         hdc_assert_fail_o  // the query stage's sticky bit
 );
 `ifndef SYNTHESIS
-  // the two packages must describe the same chip (hdc_pkg holds literals because Yosys cannot read one package from another)
+  // the two packages must describe the same chip
   initial begin
     if (N_SPK != N_NEURONS || T_HDC != N_TIMESTEPS || CFG_THETA != (1 << W_CFG_ADDR))
       $fatal(1, "hdc_pkg (N_SPK %0d, T_HDC %0d, CFG_THETA %0d) disagrees with cim_neurohdc_pkg (N_NEURONS %0d, N_TIMESTEPS %0d, 1 << W_CFG_ADDR = %0d)", N_SPK, T_HDC, CFG_THETA, N_NEURONS, N_TIMESTEPS, 1 << W_CFG_ADDR);
@@ -149,24 +136,45 @@ module cim_neurohdc_top #(
   // ------------------------------------------------------------------ the handshake
   logic q_busy, exited;
   logic sp_valid_w;  // declared before the busy replica that reads it
-  logic sp_valid_fast;  // = sp_valid_w (snn_top: a free-clock copy on the large chip)
+  logic sp_valid_fast;  // = sp_valid_w
+  logic [N_NEURONS-1:0] sp;  // the spike vector
   logic ingest_en_snn;
-  // abort is REGISTERED at the chip boundary (timing: a request arriving late in the cycle must not fan out into every reset/enable); the intake closes and the reset follows one cycle later (anything accepted in the request cycle itself is flushed by that reset; no combinational path from abort_i to the handshake outputs)
+  // abort is REGISTERED at the chip boundary
   logic abort_q;
   always_ff @(posedge clk_i) abort_q <= rst_n_i && abort_i;
-  // the host's intake enable is registered at the chip boundary as well (a quasi-static control: one cycle of latency, no input-to-handshake path)
+  // the host's intake enable is registered at the chip boundary as well
   logic ingest_en_q;
   always_ff @(posedge clk_i) ingest_en_q <= rst_n_i && ingest_en_i;
-  // LOCAL_QUERY_BUSY (the large chip): the intake hold is computed here from a replica of the query stage's six valid flops instead of being wired from the query stage, whose logic
-  // sits beside the class memory, far from the SNN control on a large die. The replica follows the same strobe and clears, so it equals hdc_query.busy_o in every cycle (asserted below).
+  // LOCAL_QUERY_BUSY (the large chip)
   logic q_busy_hold;
+  // With CLASS_PACKED the replica also follows the packed class reads
   if (LOCAL_QUERY_BUSY) begin : g_local_busy
-    logic r_v1, r_arr_raw, r_clr, r_va, r_v3, r_v35, r_v4, r_arr, r_clr_now;
+    localparam bit RPK = (CLASS_PACKED != 0);
+    localparam int W_RC = $clog2((N_NEURONS + S_CLASS - 1) / S_CLASS + 1);
+    logic r_v1, r_arr_raw, r_clr, r_va, r_v3, r_v35, r_v4, r_arr, r_clr_now, r_iss, r_last;
+    logic [W_RC-1:0] r_cnt, r_nrd;
+    logic [$clog2(N_NEURONS+1)-1:0] r_pop;
+    popcount #(
+        .N(N_NEURONS)
+    ) u_rpop (
+        .bits_i (sp),
+        .count_o(r_pop)
+    );
+    assign r_nrd     = (int'(r_pop) <= S_CLASS) ? W_RC'(1) : W_RC'((int'(r_pop) + S_CLASS - 1) / S_CLASS);
+    assign r_iss     = RPK && (r_cnt != '0);
     assign r_clr_now = start_i || abort_q;
-    assign r_arr = r_arr_raw && !r_clr;
+    assign r_arr = r_arr_raw && !r_clr && (!RPK || r_last);
     always_ff @(posedge clk_i) begin
-      r_arr_raw <= rst_n_i && r_v1;
+      r_arr_raw <= rst_n_i && (RPK ? r_iss : r_v1);
       r_clr     <= rst_n_i && r_clr_now;
+      if (!rst_n_i || r_clr_now) begin
+        r_cnt  <= '0;
+        r_last <= 1'b0;
+      end else begin
+        if (RPK && sp_valid_fast) r_cnt <= r_nrd;
+        else if (r_iss) r_cnt <= r_cnt - W_RC'(1);
+        r_last <= r_iss && (r_cnt == W_RC'(1));
+      end
       if (!rst_n_i || r_clr_now) {r_v1, r_va, r_v3, r_v35, r_v4} <= '0;
       else begin
         r_v1  <= sp_valid_fast;
@@ -176,7 +184,7 @@ module cim_neurohdc_top #(
         r_v4  <= r_v35;
       end
     end
-    assign q_busy_hold = sp_valid_fast | r_v1 | r_arr | r_va | r_v3 | r_v35 | r_v4;
+    assign q_busy_hold = sp_valid_fast | r_v1 | r_iss | r_arr_raw | r_arr | r_va | r_v3 | r_v35 | r_v4;
 `ifndef SYNTHESIS
     always_ff @(posedge clk_i) if (rst_n_i && q_busy_hold !== q_busy) $display("[ASSERT FAIL] %m: local query-busy replica %0b != hdc_query busy %0b", q_busy_hold, q_busy);
 `endif
@@ -185,15 +193,36 @@ module cim_neurohdc_top #(
   end
   assign ingest_en_snn = ingest_en_q && !q_busy_hold && !exited && !abort_q;
 
-  // clock of the HDC query stage and the exit controller: only around a spike strobe (5-cycle scoring pipeline plus a two-cycle tail), on clears and class-image writes, and whenever the
-  // SNN is not in RUN. An extra enabled cycle is always safe (every register keeps its own enable).
+  // class-image write port, registered once when CM_PIPE
+  logic                       cm_we_h;
+  logic [W_CM_SEL-1:0]        cm_sel_h;
+  logic [W_TADDR-1:0]         cm_addr_h;
+  logic [N_CLASSES*N_SPK-1:0] cm_data_h;
+  if (CM_PIPE != 0) begin : g_cm_pipe
+    always_ff @(posedge clk_i) begin
+      if (!rst_n_i) cm_we_h <= 1'b0;
+      else cm_we_h <= cm_we_i;
+      if (cm_we_i) begin
+        cm_sel_h  <= cm_sel_i;
+        cm_addr_h <= cm_addr_i;
+        cm_data_h <= cm_data_i;
+      end
+    end
+  end else begin : g_cm_direct
+    assign cm_we_h = cm_we_i;
+    assign cm_sel_h = cm_sel_i;
+    assign cm_addr_h = cm_addr_i;
+    assign cm_data_h = cm_data_i;
+  end
+
+  // clock of the HDC query stage and the exit controller
   logic clk_hdc, hdc_clk_en;
   logic [1:0] hdc_tail_q;
   always_ff @(posedge clk_i) begin
     if (!rst_n_i) hdc_tail_q <= '1;
     else hdc_tail_q <= {hdc_tail_q[0], sp_valid_w || q_busy || start_i || abort_q};
   end
-  assign hdc_clk_en = !rst_n_i || (state_o != ST_RUN) || sp_valid_w || q_busy || (|hdc_tail_q) || abort_q || start_i || cm_we_i || cfg_we_i;
+  assign hdc_clk_en = !rst_n_i || (state_o != ST_RUN) || sp_valid_w || q_busy || (|hdc_tail_q) || abort_q || start_i || cm_we_i || cm_we_h || cfg_we_i;
   if (CLOCK_GATING) begin : g_cg_hdc
     clk_gate u_cg_hdc (
         .clk_i (clk_i),
@@ -204,8 +233,7 @@ module cim_neurohdc_top #(
     assign clk_hdc = clk_i;
   end
 
-  // ------------------------------------------------------------------ [Phase 1E] SNN, unchanged
-  logic [N_NEURONS-1:0] sp;
+  // [Phase 1E] SNN, unchanged
   logic sp_valid, snn_ev_ready;
   logic [W_TSTEP-1:0] sp_t;
   snn_top #(
@@ -228,6 +256,7 @@ module cim_neurohdc_top #(
       .wl_ready_o        (wl_ready_o),
       .start_i           (start_i),
       .ingest_en_i       (ingest_en_snn),
+      .scan_hold_i       (CLASS_PACKED ? q_busy_hold : 1'b0),
       .abort_i           (abort_q),
       .ev_valid_i        (ev_valid_i),
       .ev_aer_i          (ev_aer_i),
@@ -267,7 +296,7 @@ module cim_neurohdc_top #(
   assign sp_valid_w    = sp_valid;
   assign spike_tstep_o = sp_t;
 
-  // ------------------------------------------------------------------ [Phase 2] HDC query
+  // [Phase 2] HDC query
   logic [W_TADDR-1:0] dec_t;
   logic q_clr;
   assign q_clr = start_i || abort_q;
@@ -281,10 +310,10 @@ module cim_neurohdc_top #(
       .clk_i        (clk_hdc),
       .rst_n_i      (rst_n_i),
       .clr_i        (q_clr),
-      .cm_we_i      (cm_we_i),
-      .cm_sel_i     (cm_sel_i),
-      .cm_addr_i    (cm_addr_i),
-      .cm_data_i    (cm_data_i),
+      .cm_we_i      (cm_we_h),
+      .cm_sel_i     (cm_sel_h),
+      .cm_addr_i    (cm_addr_h),
+      .cm_data_i    (cm_data_h),
       .spike_valid_i(sp_valid),
       .spike_i      (sp),
       .tstep_i      (W_TADDR'(sp_t)),
@@ -300,7 +329,7 @@ module cim_neurohdc_top #(
       .assert_fail_o(hdc_assert_fail_o)
   );
 
-  // ------------------------------------------------------------------ [Phase 4] margin exit
+  // [Phase 4] margin exit
   logic fin;
   exit_ctrl #(
       .EARLY_EXIT_EN(EARLY_EXIT_EN),
@@ -365,7 +394,7 @@ module cim_neurohdc_top #(
   assign cyc_query_o       = cq_q;
   assign cyc_inf_o         = ci_q;
   assign events_ingested_o = ev_q;
-  // the last timestep's query cycles are part of the inference (the prediction strobe follows the decision); q_busy is low after fin, which is set at the decision cycle's end
+  // the last timestep's query cycles are part of the inference (the prediction strobe follows the decision)
 
   logic unused_ok;
   assign unused_ok = &{1'b0, sp_t[0]};

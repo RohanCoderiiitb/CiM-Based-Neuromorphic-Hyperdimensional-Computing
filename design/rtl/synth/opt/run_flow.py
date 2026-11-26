@@ -38,6 +38,7 @@ ap.add_argument("--core-w", type=float, default=None)
 ap.add_argument("--pitch", type=float, default=0.8, help="macro pin pitch, um")
 ap.add_argument("--rtl-root", default=None, help="RTL tree to synthesise (a snapshot); default the repository")
 ap.add_argument("--set", default="", help="extra chparam settings, e.g. '-set A0_SKIP_EN 0'")
+ap.add_argument("--hdc-fact-area", type=float, default=None, help="gen_macros --hdc-fact-area-um2")
 ap.add_argument("--hdc-store", default=None, choices=["analog", "sram", "sram_banked", "cacti960"], help="gen_macros --hdc-store")
 ap.add_argument("--hier-names", action="store_true", help="map every module on its own and flatten afterwards: cell names keep the module path (per-module power attribution)")
 a = ap.parse_args()
@@ -51,12 +52,12 @@ if a.syn_from:
 if not a.skip_synth:
     if a.rtl_root:
         SO.set_rtl_root(Path(a.rtl_root))
-    d = SO.synth(a.build, run / "syn", a.g, "slow", 10.0, a.dont_use, (a.set + f" -set N_PARALLEL_COLS {a.cols}").strip(), hier="names" if a.hier_names else False, gate_min=a.gate_min)
+    d = SO.synth(a.build, run / "syn", a.g, "slow", float(os.environ.get("SYN_ABC_PERIOD", "10.0")), a.dont_use, (a.set + f" -set N_PARALLEL_COLS {a.cols}").strip(), hier="names" if a.hier_names else False, gate_min=a.gate_min)
     print("synth:", {k: v for k, v in d.items() if k != "stub"}, flush=True)
 mac = run / "macro"
 if a.gen_macros:
     shutil.rmtree(mac, ignore_errors=True)
-    r = subprocess.run([sys.executable, str(HERE / "gen_macros.py"), "--out", str(mac), "--g", str(a.g), "--cols", str(a.cols), "--build", a.build, "--pitch", str(a.pitch), *(["--cim-area-um2", str(a.cim_area)] if a.cim_area else []), *(["--rtl-root", a.rtl_root] if a.rtl_root else []), *(["--hdc-store", a.hdc_store] if a.hdc_store else [])], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, str(HERE / "gen_macros.py"), "--out", str(mac), "--g", str(a.g), "--cols", str(a.cols), "--build", a.build, "--pitch", str(a.pitch), *(["--cim-area-um2", str(a.cim_area)] if a.cim_area else []), *(["--rtl-root", a.rtl_root] if a.rtl_root else []), *(["--hdc-store", a.hdc_store] if a.hdc_store else []), *(["--hdc-fact-area-um2", str(a.hdc_fact_area)] if a.hdc_fact_area else [])], capture_output=True, text=True)
     print(r.stdout.strip(), r.stderr.strip()[-500:], flush=True)
     if r.returncode:
         sys.exit("gen_macros failed")
@@ -69,7 +70,7 @@ if a.gen_macros:
             cols = k // rows
             h = mj[n]['height_um'] * rows + 5.0 * (rows - 1)
             return f"{n}:{mj[n]['width_um'] * cols + 5.0 * (cols - 1)}:{h}"
-        a.extra_macros = [blk(n) for n in ("count_sram", "sign_sram") if n in mj]
+        a.extra_macros = [blk(n) for n in ("count_sram", "sign_sram", "bias_sram") if n in mj]
 elif not mac.exists() or not a.skip_synth:
     shutil.rmtree(mac, ignore_errors=True)
     mac.mkdir()

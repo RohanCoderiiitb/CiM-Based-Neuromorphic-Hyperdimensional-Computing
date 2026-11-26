@@ -1,13 +1,4 @@
-// exit_ctrl.sv - Phase 4: margin comparator, exit FSM and the prediction register.
-//
-// After the score update of timestep t the query stage presents top1 (leader), top2 (second-largest score) and the leader's index (dec_valid_i). The margin is top1 - top2
-// (an unsigned subtraction: top1 >= top2 by construction). EXIT when  EARLY_EXIT_EN && exit_en_i && margin >= theta_i. The prediction is the leader of THIS timestep, so the
-// emitted prediction is the argmax at the exit timestep by construction (the testbench and test_exit_ctrl check it against the reference). The last timestep (T-1) always
-// finishes the inference: its prediction is the final argmax, exactly Phase 3.
-//
-//   exited_q   : set when the margin fires; the integration holds the SNN's event intake from then on ("stop accepting events"); both arrays then idle.
-//   pred_valid_o: one-cycle strobe the cycle after the decision (exit or last timestep); pred_o / pred_tstep_o / pred_early_o hold until the next sample.
-// EARLY_EXIT_EN = 0 builds none of the comparator: the controller only latches the final prediction, which is the Phase 3 behaviour (and the "early exit OFF" ablation build).
+// exit_ctrl.sv - margin comparator, exit FSM and prediction register.
 import hdc_pkg::*;
 
 module exit_ctrl #(
@@ -24,14 +15,14 @@ module exit_ctrl #(
     input  logic [  W_SCORE-1:0]  top2_i,
     input  logic [  W_THETA-1:0]  theta_i,
     input  logic                  exit_en_i,
-    output logic                  fire_o,         // combinational: this decision cycle exits
+    output logic                  fire_o,  // combinational
     output logic [  W_SCORE-1:0]  margin_o,
-    output logic                  exited_q_o,     // level: stop accepting events
+    output logic                  exited_q_o,  // level: stop accepting events
     output logic                  pred_valid_o,
     output logic [  W_CLASS-1:0]  pred_o,
     output logic [  W_TADDR-1:0]  pred_tstep_o,
     output logic                  pred_early_o,
-    output logic                  finished_o      // level: prediction emitted (exit or last timestep)
+    output logic                  finished_o  // level: prediction emitted (exit or last timestep)
 );
   localparam int W_CMP = (W_SCORE > W_THETA) ? W_SCORE : W_THETA;  // zero-extended compare width
   logic exited_q, fin_q, pv_q, early_q;

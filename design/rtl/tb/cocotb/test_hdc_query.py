@@ -1,7 +1,7 @@
 """Phase 2 block: hdc_query - both class-HV mappings, bit-exact against the reference (hdc_query.py) at EVERY timestep prefix, and the pipeline contract (decision valid exactly five
 cycles after the spike strobe, busy covers it, a premature spike trips the assertion).
 
-FACTORIZED = 0 loads a 2000 x N class memory and scores by XNOR-popcount; FACTORIZED = 1 loads a 20 x N array + T x N sign table + N bias registers and scores by AND-popcount.
+FACTORIZED = 0 loads a 2000 x N class memory and scores by XNOR-popcount (CLASS_PACKED: AND-popcount reads of the store plus a per-timestep bias table); FACTORIZED = 1 loads a 20 x N array + T x N sign table + N bias registers and scores by AND-popcount.
 The class hypervector is (a) the real R=1 checkpoint of seed 0 and (b) random bits; spike streams are the real golden rasters and random vectors of several densities."""
 import os
 
@@ -12,6 +12,7 @@ from cocotb.triggers import Timer
 from common import G, reset, start_clock, ticks
 
 FACT = int(os.environ.get("FACTORIZED", "1"))
+CLASS_PACKED, S_CLASS = G.pkg_int("CLASS_PACKED", "hdc_pkg.sv"), G.pkg_int("S_CLASS", "hdc_pkg.sv")
 N = int(os.environ.get("N_CLASSES", "10"))
 T = G.T
 W = 11
@@ -50,6 +51,9 @@ async def load_image(dut, class_hv, a_bits=None, b_bits=None):
     else:
         for t in range(T):
             await cm_write(dut, ARRAY, t, sum(int(class_hv[i, t, j]) << (20 * i + j) for i in range(N) for j in range(20)))
+        if CLASS_PACKED:                                   # the store read in memory: per-timestep bias table ||C_i,t||_1
+            for t in range(T):
+                await cm_write(dut, BIAS, t, sum(int(class_hv[i, t].sum()) << (5 * i) for i in range(N)))
     await ticks(dut)
 
 
@@ -74,7 +78,8 @@ async def run_sample(dut, S, prefix, gaps=(0,)):
             await ticks(dut)
             n += 1
             assert n < 20
-        assert n == 4, f"decision {n + 1} cycles after the strobe, expected 5"
+        n_exp = 4 + ((max(1, -(-int(S[t].sum()) // S_CLASS)) - 1) if CLASS_PACKED else 0)     # CLASS_PACKED: one more cycle per class read beyond the first
+        assert n == n_exp, f"decision {n + 1} cycles after the strobe, expected {n_exp + 1}"
         assert int(dut.busy_o.value) == 1, "busy must cover the decision cycle"
         sc = [(int(dut.scores_o.value) >> (W * i)) & ((1 << W) - 1) for i in range(N)]
         assert sc == prefix[t].tolist(), f"t={t}: scores {sc} != reference {prefix[t].tolist()}"

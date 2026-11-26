@@ -1,16 +1,4 @@
-// plane_seq.sv - block D. PACKED-ROW scan sequencer: turns the event counters of one timestep into crossbar reads.
-//
-// A read drives up to S_ROWS (4) ACTIVE rows of ONE count bit-plane that lie in ONE position band of the array. The crossbar is random access, so the rows need not be neighbours: instead of reading a
-// fixed group of 4 adjacent rows whenever any of them has the bit (1.6 active rows per read on average) the active rows of a plane are PACKED, 4 per read, in every band (reads: DVS -56 %, N-MNIST -57 %).
-// The sum is the same integer (rows commute), so X is bit-identical. Position bands keep the rows of a read within ~2 % of each other in row gain (the gain varies smoothly along the bit-line).
-//
-//   FETCH   the dirty counter blocks (groups that received an event; two ping-pong sets) are fetched in address order = band by band, one group (4 counters) per cycle.
-//   EXTRACT for each of N_PK (4) count bit-planes of the current PASS, the active rows of the arriving group (bit set in the counter) are appended to that plane's packer (7 row slots).
-//   ISSUE   when the previous group is done, every packer holding >= S_ROWS rows (or any rows, while being flushed) loads one read into the group (row indices + valid mask; band and plane);
-//           the group runs PASS-MAJOR: analog pass 0 of each of its reads, then pass 1, ... (N_PASSES passes per read).
-//   FLUSH   at the end of a band (the next group is in another band) and at the end of a pass every packer is drained, partial reads included: reads = sum over bands, planes of ceil(n_active / 4).
-//   PASSES  the counters have up to W_COUNT (11) bit-planes; N_PK of them are handled per pass over the dirty groups. The number of passes comes from the OR of every value written to the counter set
-//           as the scan goes: a pass is followed by another while some group had a count bit above its planes. A group is cleared (count_mem) when it arrives with no bit left.
+// plane_seq.sv - packed-row scan sequencer: turns one timestep's event counts into crossbar reads.
 import cim_neurohdc_pkg::INSTRUMENT_EN_DEFAULT;
 import cim_neurohdc_pkg::N_BANDS;
 import cim_neurohdc_pkg::N_DIRTY_GS;
@@ -32,40 +20,40 @@ import cim_neurohdc_pkg::W_WEIGHT;
 module plane_seq #(
     parameter int ROWS_PER_GROUP  = ROWS_PER_GROUP_DEFAULT,
     parameter int N_PARALLEL_COLS = N_PARALLEL_COLS_DEFAULT,
-    parameter bit INSTRUMENT_EN   = INSTRUMENT_EN_DEFAULT,  // 0: the access counters are not built (their outputs are zero)
+    parameter bit INSTRUMENT_EN   = INSTRUMENT_EN_DEFAULT,  // 0: the access counters are not built
     localparam int W_PASS         = (N_WCOLS / N_PARALLEL_COLS > 1) ? $clog2(N_WCOLS / N_PARALLEL_COLS) : 1
 ) (
     input  logic                       clk_i,
     input  logic                       rst_n_i,
-    input  logic                       start_i,          // begin the scan of one timestep (sequencer idle)
-    input  logic                       abort_i,          // drop the scan in progress (no done pulse)
+    input  logic                       start_i,  // begin the scan of one timestep (sequencer idle)
+    input  logic                       abort_i,  // drop the scan in progress (no done pulse)
     // event stream (sparse scan: the groups that received an event are remembered)
-    input  logic                       ing_sel_i,        // counter set the events of the timestep being ingested go to
-    output logic                       scan_set_o,       // counter set this scan reads
-    input  logic [2*(N_INPUTS/ROWS_PER_GROUP/N_DIRTY_GS)-1:0] dirty_i,  // per counter set: the counter blocks that hold events (kept by count_mem, next to the counters)
-    output logic                       dirty_clr_o,      // the scan of set dirty_clr_set_o is complete: clear its flags
+    input  logic                       ing_sel_i,  // counter set of the timestep being ingested
+    output logic                       scan_set_o,  // counter set this scan reads
+    input  logic [2*(N_INPUTS/ROWS_PER_GROUP/N_DIRTY_GS)-1:0] dirty_i,  // per counter set
+    output logic                       dirty_clr_o,  // the scan of set dirty_clr_set_o is complete
     output logic                       dirty_clr_set_o,
     // count memory scan port
-    output logic                       scan_re_o,        // read one whole group of counters (its ROWS_PER_GROUP words come back together, one cycle later)
-    output logic                       scan_clr_o,       // with scan_qv_i: the arriving group has no count bit above this pass's planes - count_mem clears it
+    output logic                       scan_re_o,  // read one whole group of counters
+    output logic                       scan_clr_o,  // with scan_qv_i
     output logic [        W_GRP-1:0]   scan_grp_o,
     input  logic [ROWS_PER_GROUP*W_COUNT-1:0] scan_q_i,
     input  logic                       scan_qv_i,
     // crossbar read
     output logic                       rd_valid_o,
-    output logic [S_ROWS-1:0]          rd_rv_o,          // which row slots are driven
-    output logic [S_ROWS*W_RB-1:0]     rd_rows_o,        // row index of every slot inside the band
+    output logic [S_ROWS-1:0]          rd_rv_o,  // which row slots are driven
+    output logic [S_ROWS*W_RB-1:0]     rd_rows_o,  // row index of every slot inside the band
     output logic [      W_BAND-1:0]    rd_band_o,
-    output logic [    W_BIT_IDX-1:0]   row_sel_o,        // count bit-plane of this read
-    output logic [  W_PASS-1:0]        pass_o,           // sensing pass of this read (which PL = W_WEIGHT / N_PASSES weight bit-planes are sensed)
+    output logic [    W_BIT_IDX-1:0]   row_sel_o,  // count bit-plane of this read
+    output logic [  W_PASS-1:0]        pass_o,  // sensing pass of this read
     output logic                       done_o,
     output logic                       busy_o,
-    output logic [       W_STAT-1:0]   active_o,           // counters != 0 (this timestep)
-    output logic [       W_STAT-1:0]   rows_skipped_o,     // count bit-planes with no bit set in any counter (this timestep)
+    output logic [       W_STAT-1:0]   active_o,  // counters != 0 (this timestep)
+    output logic [       W_STAT-1:0]   rows_skipped_o,  // count bit-planes with no bit set in any counter
     output logic [       W_STAT-1:0]   rows_read_o,
-    output logic [       W_STAT-1:0]   reads_allcols_o,    // packed reads issued (all passes of one read count once)
+    output logic [       W_STAT-1:0]   reads_allcols_o,  // packed reads issued (all passes of one read count once)
     output logic [       W_STAT-1:0]   reads_plane_o,
-    output logic [       W_STAT-1:0]   reads_issued_o,     // analog passes issued
+    output logic [       W_STAT-1:0]   reads_issued_o,  // analog passes issued
     output logic [       W_STAT-1:0]   zero_groups_o,
     output logic                       assert_fail_o
 );
@@ -74,7 +62,7 @@ module plane_seq #(
   localparam int LGD = $clog2(N_DIRTY_GS);  // group-index bits below a dirty flag
   localparam int N_SG = N_GROUPS / N_DIRTY_GS;  // dirty flags per counter set
   localparam int W_GI = (N_SG > 1) ? $clog2(N_SG) : 1;  // bits of a flag index
-  localparam int CAP = S_ROWS + ROWS_PER_GROUP;  // row slots of a packer: up to S_ROWS held + S_ROWS arriving (the accept rule assumes every row of a group is active)
+  localparam int CAP = S_ROWS + ROWS_PER_GROUP;  // row slots of a packer
   localparam int W_CN = $clog2(CAP + 1);
   localparam int W_GB = W_BANK_ADDR;  // bits of a group index (7)
   localparam int N_QP = (W_COUNT + N_PK - 1) / N_PK;  // passes over the groups for all count bit-planes
@@ -85,35 +73,34 @@ module plane_seq #(
   // ---------------------------------------------------------------- state
   logic                  scan_q;  // a scan is in progress
   logic                  fetch_done_q;  // every dirty group of this pass has been fetched
-  logic                  fin_q;  // the last pass is complete and flushed: wait for the last read
+  logic                  fin_q;  // the last pass is complete and flushed
   logic [W_GRP-1:0]      fgrp_q;
   logic [W_GI:0]         ptr_q;  // flags below ptr are behind the fetch of this pass
-  logic [W_QP-1:0]       qpass_q;  // pass over the groups (count bit-planes N_PK*qpass .. N_PK*qpass + N_PK - 1)
-  logic                  more_q;  // a group of this pass has count bits above the pass's planes: another pass is needed
+  logic [W_QP-1:0]       qpass_q;  // pass over the groups
+  logic                  more_q;  // a group of this pass has count bits above the pass's planes
   logic                  done_q;
   logic                  arr_v_q;
   logic [W_GRP-1:0]      arr_grp_q;
-  logic                  sset_q;  // counter set of the scan in progress (taken at start_i: the set the ingest side is handing over)
+  logic                  sset_q;  // counter set of the scan in progress
   logic                  sset;
-  logic                  prime_q;  // the cycle after start_i: the first dirty block is found (timing: start_i does not reach the find-first)
+  logic                  prime_q;  // the cycle after start_i
   logic [W_RB-1:0]       pk_row_q[N_PK][CAP];
   logic [W_CN-1:0]       pk_cnt_q[N_PK];
   logic [W_BAND-1:0]     cur_band_q;  // band of the rows in the packers
-  // read GROUP: up to N_PK reads (one per packer, loaded together), issued PASS-MAJOR (pass 0 of every read of the group, then pass 1, ...): the neuron lanes keep the same
-  // neurons for up to N_PK consecutive cycles (low activity); the sum is the same integer in any order
+  // read GROUP: up to N_PK reads (one per packer, loaded together), issued PASS-MAJOR
   localparam int W_SL = (N_PK > 1) ? $clog2(N_PK) : 1;
   logic [N_PK-1:0]       g_v_q;
   logic [S_ROWS-1:0]     g_rv_q[N_PK];
   logic [W_RB-1:0]       g_row_q[N_PK][S_ROWS];
   logic [W_BAND-1:0]     g_band_q;
-  logic [W_QP-1:0]       g_qp_q;  // the pass over the groups the reads come from (plane = N_PK * g_qp + slot)
+  logic [W_QP-1:0]       g_qp_q;  // pass over the groups these reads come from
   logic [W_SL-1:0]       j_q;  // slot being issued
   logic [W_PASS-1:0]     pass_q;
 
   assign sset = sset_q;
   assign scan_set_o = sset_q;
 
-  // ---------------------------------------------------------------- dirty flags: find-first at or above the pointer, in two levels (timing)
+  // dirty flags: find-first at or above the pointer, in two levels (timing)
   logic restart;  // a pass starts this cycle (the fetch begins at flag 0)
   logic [W_GI:0] ptr_eff;
   logic [N_SG-1:0] dmask;
@@ -174,7 +161,7 @@ module plane_seq #(
     fits      = 1'b1;
     for (int p = 0; p < N_PK; p++) begin
       if (pk_cnt_q[p] != '0) all_empty = 1'b0;
-      if (int'(pk_cnt_q[p]) + ROWS_PER_GROUP > CAP) fits = 1'b0;  // worst case (every row of the group active): the accept, and with it the next fetch, does not wait for the data
+      if (int'(pk_cnt_q[p]) + ROWS_PER_GROUP > CAP) fits = 1'b0;  // worst case (every row of the group active)
     end
   end
   assign band_ok    = all_empty || (arr_band == cur_band_q);
@@ -242,7 +229,7 @@ module plane_seq #(
   assign arr_free  = !arr_v_q || arr_accept;
   assign can_fetch = scan_q && !fetch_done_q && !fin_q && arr_free;
   assign fetch     = can_fetch;
-  // the pass needs a successor when an arriving group has a bit above its planes; such a group is kept, every other group is cleared as it arrives
+  // the pass needs a successor when an arriving group has a bit above its planes
   logic hi_bits;
   always_comb begin
     hi_bits = 1'b0;
@@ -294,7 +281,7 @@ module plane_seq #(
           more_q       <= 1'b0;
           fgrp_q       <= W_GRP'(dirty_first) << LGD;
           ptr_q        <= (W_GI + 1)'(dirty_first) + (W_GI + 1)'(1);
-        end else done_q <= 1'b1;  // no event this timestep: nothing to scan
+        end else done_q <= 1'b1;  // no event this timestep
       end else if (scan_q) begin
         // ------------------------------------------------ fetch
         if (fetch) begin
@@ -309,7 +296,7 @@ module plane_seq #(
         if (fetch && arr_accept) arr_v_q <= 1'b1;
         // ------------------------------------------------ packers
         for (int p = 0; p < N_PK; p++) begin
-          if (pk_en[p]) begin  // a packer is clocked only when rows arrive for its plane or a read leaves it
+          if (pk_en[p]) begin  // a packer is clocked only when rows arrive for its plane
             pk_cnt_q[p] <= pk_cnt_n[p];
             for (int i = 0; i < CAP; i++) pk_row_q[p][i] <= pk_row_n[p][i];
           end
@@ -375,7 +362,7 @@ module plane_seq #(
     for (int i = 0; i < S_ROWS; i++) rd_rows_o[i*W_RB+:W_RB] = g_row_q[j_q][i];
   end
 
-  // ------------------------------------------------------------------ access counters (instrumentation: INSTRUMENT_EN = 0 builds none of them)
+  // access counters
   if (INSTRUMENT_EN) begin : g_instr
     logic [W_STAT-1:0] active_q, allcols_q, plane_q, issued_q;
     logic [W_COUNT-1:0] seen_q;

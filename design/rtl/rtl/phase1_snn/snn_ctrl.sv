@@ -1,25 +1,4 @@
-// snn_ctrl.sv - block I (control). Top-level FSM  IDLE -> LOAD -> RUN -> DONE. Inside RUN two FSMs run CONCURRENTLY (ping-pong count memory): the INGEST side takes the events of timestep t+1 into
-// one set of counters while the SCAN side (crossbar reads, neuron update, spike strobe) works through timestep t from the other set. A timestep is handed over (HAND) when its last event has
-// drained out of the count memory AND the scan side is idle; the ingest side then flips to the other counter set and goes on at once. The per-timestep sequence is unchanged:
-//
-//   INGEST  accept events until the event counter flags the last event of the timestep
-//   DRAIN   let the count_mem read-modify-write pipeline empty
-//   CHECK   assertion strobe (counter sum), clear the accumulator, start the crossbar reads
-//   MVM     plane_seq walks bit-rows / groups; shift_accum builds X
-//   UPDATE  all 20 neurons update in one cycle
-//   EMIT    capture S(t) in spike_reg (valid strobe the next cycle)
-//   WIPE    bulk-clear the counters, next timestep
-//
-// EVENTS ARRIVING MID-READ ARE STALLED, NOT BUFFERED: ev_ready_o is high only in INGEST (and only while ingest_en_i is high), so a
-// source holding `valid` is back-pressured and no event can be lost - the assertions check that every event is counted exactly once
-// and that the counters sum to the timestep's event count at every boundary.
-// ingest_en_i gates event intake (nothing drives it low in 1E; Phase 4 early exit will).
-//
-// abort_i (digital-energy pass): a one-cycle request that returns RUN -> IDLE from ANY run sub-state. The weights, the configuration and `loaded_q` are kept (a real part keeps its
-// weights in ReRAM); the per-sample state (counters, sequencer, accumulator, query stage) is cleared by the blocks that see the same strobe, and a new start_i begins a clean sample.
-// It is how an early exit hands the datapath over without a reset and a 2,560-cycle weight reload. Ignored outside RUN.
-//
-// INSTRUMENT_EN = 0 removes every debug counter (cycle / event / forward / per-timestep latches) from the netlist: the ts_*_o outputs are then constant zero.
+// snn_ctrl.sv - SNN control FSM (IDLE, LOAD, RUN, DONE) with concurrent ingest and scan.
 
 
 
@@ -51,14 +30,15 @@ module snn_ctrl #(
     input  logic                 load_start_i,
     input  logic                 start_i,
     input  logic                 ingest_en_i,
+    input  logic                 scan_hold_i,  // hold the scan while the class array is read
     input  logic                 abort_i,
     // event handshake
     input  logic                 ev_valid_i,
     output logic                 ev_ready_o,
     output logic                 ev_accept_o,
-    input  logic [W_LANES-1:0]   n_acc_i,        // lanes accepted this cycle (lane 0 is ev_accept_o; the others are decided in snn_top, a prefix, never behind a boundary)
+    input  logic [W_LANES-1:0]   n_acc_i,  // lanes accepted this cycle
     // event_ctr
-    input  logic                 bnd_acc_i,      // the last accepted lane ends its timestep
+    input  logic                 bnd_acc_i,  // the last accepted lane ends its timestep
     input  logic [W_NEVENTS-1:0] ev_n_i,
     input  logic [  W_TSTEP-1:0] ev_tstep_i,
     input  logic [W_NEVENTS-1:0] ev_total_i,
@@ -72,13 +52,12 @@ module snn_ctrl #(
     input  logic                 cm_busy_i,
     input  logic                 cm_fwd_i,
     output logic                 cm_wipe_o,
-    output logic                 scan_clk_en_o,  // clock enable of the SCAN domain (sequencer, crossbar interface, accumulate, neurons, spike register): a scan, an update or a strobe is in
-                                                 // progress (plus one cycle), or the chip is not in RUN. An extra enabled cycle is always safe; every register keeps its own enable.
-    output logic                 cfg_clk_en_o,   // clock enable of the CONFIGURATION domain (thresholds, geometry, weight loader): everything except RUN
-    output logic                 ing_sel_o,      // the counter set the ingest side writes (flips at every hand-over)
+    output logic                 scan_clk_en_o,  // clock enable of the SCAN domain
+    output logic                 cfg_clk_en_o,  // clock enable of the CONFIGURATION domain
+    output logic                 ing_sel_o,  // the counter set the ingest side writes
     output logic [W_NEVENTS-1:0] cm_chk_expected_o,
-    input  logic                 cm_ready_i,    // the count memory is not sweeping (after reset / abort)
-    input  logic [   W_STAT-1:0] seq_active_i,   // counters != 0 this timestep (scan)
+    input  logic                 cm_ready_i,  // the count memory is not sweeping (after reset / abort)
+    input  logic [   W_STAT-1:0] seq_active_i,  // counters != 0 this timestep (scan)
     // plane_seq / shift_accum
     output logic                 seq_start_o,
     input  logic                 seq_done_i,
@@ -113,7 +92,7 @@ module snn_ctrl #(
     output logic [   W_STAT-1:0] cyc_total_o,
     output logic                 assert_fail_o
 );
-  localparam int POST_DONE_WAIT = DRAIN_CYCLES - 2;  // cycles between plane_seq's done pulse and X being final (0 for the 1+1 pipeline)
+  localparam int POST_DONE_WAIT = DRAIN_CYCLES - 2;  // cycles between plane_seq's done pulse and X being final
   localparam logic [W_STAT-1:0] ONE = W_STAT'(1);
   localparam int N_UPD = (N_WCOLS / N_PARALLEL_COLS > 1) ? N_WCOLS / N_PARALLEL_COLS : 1;  // update cycles = passes (PN neurons per cycle)
 
@@ -139,9 +118,9 @@ module snn_ctrl #(
   logic       [     W_STAT-1:0] ev_scan_q;  // events of the timestep being scanned
   logic                         loaded_q;
   logic       [    W_TSTEP-1:0] ts_idx_q;  // timestep being scanned
-  logic       [     W_STAT-1:0] ev_in_ts_q;  // events of this timestep: the assertions' reference count (only the instrumentation outputs make it visible in a netlist)
+  logic       [     W_STAT-1:0] ev_in_ts_q;  // events of this timestep
   logic       [     W_STAT-1:0] wait_q;
-  logic       [     W_STAT-1:0] upd_cnt_q;  // cycles of the serialised neuron update still to go (the neuron array compares PN neurons per cycle)
+  logic       [     W_STAT-1:0] upd_cnt_q;  // cycles of the serialised neuron update still to go
 
   logic in_run;
   logic can_start;
@@ -159,7 +138,7 @@ module snn_ctrl #(
   assign ev_ready_o        = in_run && (ing_q == I_INGEST) && ingest_en_i && !abort_i && cm_ready_i;
   assign ev_accept_o       = ev_valid_i && ev_ready_o;
   assign boundary_acc      = bnd_acc_i;
-  assign handoff           = in_run && (ing_q == I_HAND) && (scn_q == S_IDLE) && !abort_i;
+  assign handoff           = in_run && (ing_q == I_HAND) && (scn_q == S_IDLE) && !scan_hold_i && !abort_i;
 
   logic scan_tail_q;
   always_ff @(posedge clk_i) scan_tail_q <= rst_n_i && (scn_q != S_IDLE);
@@ -224,7 +203,7 @@ module snn_ctrl #(
             I_INGEST: if (boundary_acc) ing_q <= I_DRAIN;
             I_DRAIN:  if (!cm_busy_i) ing_q <= I_HAND;
             I_HAND: begin
-              if (scn_q == S_IDLE) begin
+              if (scn_q == S_IDLE && !scan_hold_i) begin  // = handoff (abort aside)
                 ing_sel_q  <= ~ing_sel_q;
                 ev_scan_q  <= ev_in_ts_q;
                 ev_in_ts_q <= '0;
@@ -276,7 +255,7 @@ module snn_ctrl #(
     end
   end
 
-  // ------------------------------------------------------------------ instrumentation (debug state: INSTRUMENT_EN = 0 builds none of it)
+  // instrumentation
   if (INSTRUMENT_EN) begin : g_instr
     logic [W_STAT-1:0] fwd_q, cyc_ts_q, cyc_ing_q, cyc_total_q;
     logic [W_STAT-1:0] l_events_q, l_active_q, l_skipped_q, l_rows_q, l_allcols_q, l_plane_q, l_issued_q, l_zero_q, l_fwd_q, l_cyc_q, l_cyc_ing_q;
@@ -361,7 +340,7 @@ module snn_ctrl #(
     assign unused_instr = &{1'b0, run_start, cm_fwd_i, seq_active_i, seq_rows_skipped_i, seq_rows_read_i, seq_reads_allcols_i, seq_reads_plane_i, seq_reads_issued_i, zero_groups_i};
   end
 
-  // ------------------------------------------------------------------ assertions (simulation only; never disabled)
+  // assertions
   logic fail_q;
   assign assert_fail_o = fail_q;
 `ifndef SYNTHESIS

@@ -28,7 +28,7 @@ ROW = 1.71
 CACTI = dict(area_um2=3745.0, read_pj=0.632, write_pj=0.635, leak_uw=15.5, access_ns=0.479, cycle_ns=0.396)
 CACTI_SIGN = dict(area_um2=1130.0, read_pj=0.284, write_pj=0.340, leak_uw=4.64, access_ns=0.394)      # 256 B (128 x 16 b), same CACTI settings
 DECODER_UM2 = 9000.0           # [ASSUM] four independent 9-bit row decoders (packed-row reads, one per row slot, with a band select) + 512 OR4 row-enable gates inside the crossbar macro; the single group decoder of the earlier design was 3000
-TIMING = {"cim_macro": dict(clk_to_q=0.3, setup=0.5, hold=0.1), "hdc_class_array": dict(clk_to_q=0.3, setup=0.5, hold=0.1), "count_sram": dict(clk_to_q=0.6, setup=0.2, hold=0.05), "sign_sram": dict(clk_to_q=0.6, setup=0.2, hold=0.05)}
+TIMING = {"cim_macro": dict(clk_to_q=0.3, setup=0.5, hold=0.1), "hdc_class_array": dict(clk_to_q=0.3, setup=0.5, hold=0.1), "count_sram": dict(clk_to_q=0.6, setup=0.2, hold=0.05), "sign_sram": dict(clk_to_q=0.6, setup=0.2, hold=0.05), "bias_sram": dict(clk_to_q=0.6, setup=0.2, hold=0.05)}
 
 
 SRAM_OBS_TOP = 4       # [ASSUM] the SRAM macros (count_sram, sign_sram) block Metal1-4 only, as compiler SRAMs do; signals may route over them on Metal5+ (the analog arrays block every layer)
@@ -72,7 +72,7 @@ def lef(name: str, ports: dict, w: float, h: float, pitch: float, y1: float = 1.
             x += 16.0
         L += ["    END", f"  END {nm}"]
     L += ["  OBS"]
-    for i in range(1, (SRAM_OBS_TOP if name in ("count_sram", "sign_sram") else 10) + 1):
+    for i in range(1, (SRAM_OBS_TOP if name in ("count_sram", "sign_sram", "bias_sram") else 10) + 1):
         L += [f"    LAYER Metal{i} ;", f"      RECT 0 {y1 + 0.2:.3f} {w} {h} ;"]
     L += ["  END", f"END {name}", "", "END LIBRARY"]
     return "\n".join(L) + "\n"
@@ -168,6 +168,7 @@ def main() -> int:
     ap.add_argument("--g", type=int, default=4)
     ap.add_argument("--cols", type=int, default=40, help="N_PARALLEL_COLS of the digital design (width of the macro result bus)")
     ap.add_argument("--rtl-root", default=None, help="RTL tree (the large chip: design/rtl_large)")
+    ap.add_argument("--hdc-fact-area-um2", type=float, default=None, help="factorized class array area (CLASS_PACKED: shared channels and decoupling, studies/crossbar class model); default: the Phase 5 model")
     ap.add_argument("--hdc-store", choices=["analog", "sram", "sram_banked", "cacti960"], default="analog", help="unfactorized class memory: sram = one SRAM read one N x n slice per timestep ([ASSUM] CACTI 1 kB point scaled by bits); sram_banked = ceil(N n / 16) parallel 128 x 16 b CACTI macros; cacti960 = one CACTI 7 macro of 128 x 960 b (opt/cacti/class_960b.out, the large chip)")
     a = ap.parse_args()
     global RTL_ROOT
@@ -183,7 +184,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     f, e = S.BUILDS[a.build]
     S.CFG.update(gate=4, rtl_gating=1, isolate=1, instr=0)
-    S.ANALOG = ("cim_macro", "hdc_class_array", "count_sram", "sign_sram")
+    S.ANALOG = ("cim_macro", "hdc_class_array", "count_sram", "sign_sram", "bias_sram")
     work = out / "ports"
     work.mkdir(exist_ok=True)
     S.params_cmd = (lambda orig: (lambda fz, ee: orig(fz, ee).replace(S.TOP, f"-set ROWS_PER_GROUP {a.g} -set N_PARALLEL_COLS {a.cols} " + S.TOP)))(S.params_cmd)
@@ -192,7 +193,12 @@ def main() -> int:
     area_opts = json.loads((SYNTH / "results" / "analog_area.json").read_text())
     hdc_json = json.loads((SYNTH / "results" / "analog_macros.json").read_text())
     summary = {}
-    for m in ("cim_macro", "hdc_class_array", "count_sram", "sign_sram"):
+    packed_unf = (not f) and pkg_int("CLASS_PACKED", "hdc_pkg.sv") != 0 and a.hdc_store == "analog"   # the large chip: the class store read in memory + its bias table
+    for m in ("cim_macro", "hdc_class_array", "count_sram", "sign_sram", "bias_sram"):
+        if m == "bias_sram" and not packed_unf:
+            continue
+        if m == "sign_sram" and packed_unf:      # the unfactorized store has no sign table: no macro (it would only take floorplan room)
+            continue
         ports = mods[m]["ports"]
         if m == "cim_macro":
             area = a.cim_area_um2 or (area_opts["B_128F"]["total_um2"] + DECODER_UM2)
@@ -200,6 +206,8 @@ def main() -> int:
         elif m == "hdc_class_array":
             key = "hdc_class_array_fact" if f else "hdc_class_array_unfact"
             area = hdc_json[key]["area_um2"] * k_hdc
+            if a.hdc_fact_area_um2 and (f or packed_unf):          # CLASS_PACKED class array (either mapping): shared channels and decoupling, studies/crossbar class model
+                area = a.hdc_fact_area_um2
             if a.hdc_store == "sram" and not f:
                 kb = 100 * pkg_int("N_NEURONS") * pkg_int("N_CLASSES_DEFAULT", "hdc_pkg.sv") / 8192          # T x n x N bits, in kB
                 area = CACTI["area_um2"] * kb
@@ -228,6 +236,14 @@ def main() -> int:
             while nmax * 0.2 + 3.0 >= w:          # the large chip's 24 x 40 array has ~1,000 pin bits per side: same area, wider until they fit at the minimum pitch (no change on the small chip)
                 asp *= 1.05
                 w, h = dims(area, asp)
+        elif m == "bias_sram":
+            # the per-timestep bias table ||C_i,t||_1 (100 x N x W_AGREE) as one CACTI 7 macro of 128 x 144 b (opt/cacti/bias_144b.cfg, same settings as class_960b)
+            bc = cacti_out("bias_144b")
+            assert pkg_int("N_CLASSES_DEFAULT", "hdc_pkg.sv") * (pkg_int("N_NEURONS")).bit_length() == 144, "bias_144b.cfg is the 24 x 6 b table"
+            area = bc["area_um2"]
+            TIMING["bias_sram"] = dict(clk_to_q=round(bc["access_ns"] + 0.12, 3), setup=0.2, hold=0.05)
+            w, h = dims(area, aspect=1.4)
+            w = max(w, round(((sum(len(p["bits"]) for p in ports.values()) + 2) * a.pitch + 6) / 0.2 + 0.5) * 0.2)
         elif m == "sign_sram":
             area = CACTI_SIGN["area_um2"] * k_sign
             w, h = dims(area, aspect=1.4)
@@ -240,6 +256,8 @@ def main() -> int:
         (out / f"{m}.lef").write_text(lef(m, ports, w, h, a.pitch))
         if m == "count_sram":
             txt = lib(m, ports, w * h, leak_pw=CC["leak_uw"] * 1e6, energy={"re_i": CC["read_pj"], "we_i": CC["write_pj"]})
+        elif m == "bias_sram":
+            txt = lib(m, ports, w * h, leak_pw=bc["leak_uw"] * 1e6, energy={"re_i": bc["read_pj"], "we_i": bc["write_pj"]})
         elif m == "sign_sram":
             txt = lib(m, ports, w * h, leak_pw=CACTI_SIGN["leak_uw"] * k_sign * 1e6, energy={"re_i": CACTI_SIGN["read_pj"] * k_sign, "we_i": CACTI_SIGN["write_pj"] * k_sign})
         elif m == "hdc_class_array" and a.hdc_store in ("sram", "sram_banked", "cacti960") and not f:

@@ -30,9 +30,15 @@ import sim_hdc as SIM  # noqa: E402
 HQ = H.HQ
 RESULTS = ROOT / "results" / os.environ.get("CIM_RESULTS_SUBDIR", "hdc")
 REAL_ROWS: list[int] = []
+PK_ACTIVE = False      # CLASS_PACKED (either mapping; set in main)
 
 
 QUERY_BUSY = 6 + G.pkg_int("AGREE_PIPE", "hdc_pkg.sv")      # strobe + 5 cycles, + 1 with the registered agree counts (the large chip)
+try:
+    CLASS_PACKED = G.pkg_int("CLASS_PACKED", "hdc_pkg.sv")
+    S_CLASS = G.pkg_int("S_CLASS", "hdc_pkg.sv")
+except Exception:
+    CLASS_PACKED, S_CLASS = 0, 5
 N_WCOLS = 8 * G.pkg_int("N_NEURONS")      # crossbar columns: 160 (small chip), 320 (large)
 
 
@@ -109,8 +115,12 @@ def compare_sample(mdl, row, counts_row, thr, got, theta, exit_en, n_events, g=8
         bad("reads_issued", 6)
     if e["assert_cycles"] or e["hdc_assert_cycles"]:
         bad("assertions", e["assert_cycles"], e["hdc_assert_cycles"])
-    if check_instr and e["cycles_query"] != QUERY_BUSY * n_exp:        # hdc_query busy per timestep: strobe + 5 cycles (two-stage top-2 tournament)
-        bad("query_cycles", e["cycles_query"], QUERY_BUSY * n_exp)
+    # hdc_query busy per timestep: strobe + 5 cycles (two-stage top-2 tournament); CLASS_PACKED: + one cycle per class read beyond the first (reads = ceil(|S| / S_CLASS), at least 1)
+    q_exp = QUERY_BUSY * n_exp
+    if PK_ACTIVE:
+        q_exp += int(sum(max(1, -(-int(k) // S_CLASS)) - 1 for k in got["S"].sum(axis=1)))
+    if check_instr and e["cycles_query"] != q_exp:
+        bad("query_cycles", e["cycles_query"], q_exp)
     return rec
 
 
@@ -135,6 +145,8 @@ def main() -> int:
     ap.add_argument("--keep-job", action="store_true")
     ap.add_argument("--plusarg", action="append", default=[], help="extra simulator plusarg, e.g. +abort_mode=1 or +abort_stress=1 (repeatable)")
     args = ap.parse_args()
+    global PK_ACTIVE
+    PK_ACTIVE = bool(CLASS_PACKED)
 
     t_all = time.time()
     tag = args.tag or f"{args.model}{args.seed}_f{args.factorized}_e{args.early_exit}_t{args.theta}_{args.sim}"

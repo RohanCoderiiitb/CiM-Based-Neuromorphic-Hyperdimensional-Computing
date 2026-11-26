@@ -16,7 +16,7 @@ for m in re.finditer(r"\n\s*([A-Za-z]\w*)\s+(\\?\S+)\s*\((.*?)\);", t, re.S):
     if typ in ("module", "input", "output", "wire", "assign", "endmodule"):
         continue
     cells[name.lstrip("\\")] = (typ, {pm.group(1): pm.group(2).strip().lstrip("\\").strip() for pm in re.finditer(r"\.(\w+)\(\s*([^)]*?)\s*\)", body)})
-MAC = ("cim_macro", "count_sram", "hdc_class_array", "sign_sram")
+MAC = ("cim_macro", "count_sram", "hdc_class_array", "sign_sram", "bias_sram")
 OUT = {"Q", "QN", "Y", "S", "CO", "Z", "ECK"}
 drv, loads = {}, collections.defaultdict(list)
 for n, (typ, pins) in cells.items():

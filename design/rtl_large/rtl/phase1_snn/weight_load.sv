@@ -1,7 +1,4 @@
-// weight_load.sv - block F. Shift-in path that writes the weight image into the crossbar once at startup (slow is fine).
-// Words are W_WL_WORD = 32 bits, macro-major: macro 0 addresses 0..511, then macro 1, ... macro 4 (the same order as
-// the Phase 0 export files weights_seed<k>_macro<m>_32b.mem). Word bit (j%4)*8+k = plane k of neuron 4m + j%4.
-// The bit-plane rearrangement is done by the Phase 0 export script, NOT here.
+// weight_load.sv - shift-in path that writes the weight image into the crossbar at startup.
 
 
 
@@ -18,16 +15,16 @@ import cim_neurohdc_pkg::W_WL_WORD;
 module weight_load (
     input  logic                   clk_i,
     input  logic                   rst_n_i,
-    input  logic                   start_i,       // begin a load (resets the word counter)
+    input  logic                   start_i,  // begin a load (resets the word counter)
     input  logic                   wl_valid_i,
     input  logic [  W_WL_WORD-1:0] wl_data_i,
     output logic                   wl_ready_o,
-    output logic                   wr_en_o,       // to cim_macro
+    output logic                   wr_en_o,  // to cim_macro
     output logic [W_MACRO_IDX-1:0] wr_macro_o,
     output logic [     W_ADDR-1:0] wr_addr_o,
     output logic [  W_WL_WORD-1:0] wr_data_o,
     output logic                   busy_o,
-    output logic                   done_o,        // level: image complete since the last start
+    output logic                   done_o,  // level: image complete since the last start
     output logic                   assert_fail_o
 );
   localparam logic [W_ADDR-1:0] LAST_ADDR = W_ADDR'(N_INPUTS - 1);

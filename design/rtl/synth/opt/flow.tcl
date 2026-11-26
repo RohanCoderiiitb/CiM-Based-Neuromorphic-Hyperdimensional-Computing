@@ -36,9 +36,14 @@ proc load_design {stage {corners "slow fast"}} {
   set_dont_use {*XL}
   # the repair steps may not use clock buffers/inverters or the 16x/20x buffers as data buffers (CTS has its own list)
   set_dont_use {CLKBUFX2 CLKBUFX3 CLKBUFX4 CLKBUFX6 CLKBUFX8 CLKBUFX12 CLKBUFX16 CLKBUFX20 CLKINVX1 CLKINVX2 CLKINVX3 CLKINVX4 CLKINVX6 CLKINVX8 CLKINVX12 CLKINVX16 CLKINVX20 BUFX16 BUFX20}
+  # RSZ_DONT_USE (the large chip, e.g. "DLY* *X1"): further cells the repair steps may not use; without it repair_design picks delay cells (DLY1X1) as wire buffers,
+  # and a weak delay cell on a long wire leaves a multi-ns slew
+  if {[info exists ::env(RSZ_DONT_USE)] && $::env(RSZ_DONT_USE) ne ""} { set_dont_use $::env(RSZ_DONT_USE) }
   set_wire_rc -signal -layer Metal3
   set_wire_rc -clock  -layer Metal5
-  if {$stage ne "netlist"} { set_routing_layers -signal Metal2-Metal9 -clock Metal2-Metal9 }
+  # CLK_LAYERS (the large chip, e.g. Metal4-Metal9): clock nets routed on the upper layers, closer to the Metal5 RC that CTS sizes the tree with (default: every layer, as before)
+  set clk_l [expr {[info exists ::env(CLK_LAYERS)] ? $::env(CLK_LAYERS) : "Metal2-Metal9"}]
+  if {$stage ne "netlist"} { set_routing_layers -signal Metal2-Metal9 -clock $clk_l }
 }
 proc rpt {tag} {
   global RUN
@@ -58,6 +63,8 @@ proc rpt {tag} {
   report_worst_slack -min -digits 3 > $RUN/reports/hs_$tag.rpt
   report_tns -digits 3 > $RUN/reports/tns_$tag.rpt
   report_check_types -max_slew -max_capacitance -max_fanout -violators > $RUN/reports/viol_$tag.rpt
+  report_checks -path_delay max -group_path_count 30 -endpoint_path_count 1 -format end -digits 3 > $RUN/reports/endpoints_$tag.rpt
+  report_checks -path_delay max -fields {fanout cap slew} -digits 3 > $RUN/reports/path_$tag.rpt
 }
 
 if {"floorplan" in $STAGES} {
@@ -99,6 +106,14 @@ if {"floorplan" in $STAGES} {
     $inst setPlacementStatus FIRM
     set bb [$inst getBBox]
     puts "macro [$inst getName] ($mn) placed at ($X, $Y) [$inst getOrient] bbox [expr {[$bb xMin]/double($dbu)}] [expr {[$bb yMin]/double($dbu)}] [expr {[$bb xMax]/double($dbu)}] [expr {[$bb yMax]/double($dbu)}]"
+    # MACRO_HALO (um, the large chip): a placement keep-out ring around every macro, clipped to the core, so no cell lands in a sliver beside a macro (a route to it has to go
+    # around the macro, and a repair buffer legalised there drives a long wire)
+    if {[info exists ::env(MACRO_HALO)] && $::env(MACRO_HALO) > 0} {
+      set hl [expr {int($::env(MACRO_HALO) * $dbu)}]
+      set cx0 [expr {int($MARGIN * $dbu)}]; set cy0 [expr {int($MARGIN * $dbu)}]
+      set cx1 [expr {int(($DIE_W - $MARGIN) * $dbu)}]; set cy1 [expr {int(($DIE_H - $MARGIN) * $dbu)}]
+      odb::dbBlockage_create $block [expr {max($cx0, [$bb xMin] - $hl)}] [expr {max($cy0, [$bb yMin] - $hl)}] [expr {min($cx1, [$bb xMax] + $hl)}] [expr {min($cy1, [$bb yMax] + $hl)}]
+    }
   }
   add_global_connection -net VDD -pin_pattern {^VDD$} -power
   add_global_connection -net VSS -pin_pattern {^VSS$} -ground
@@ -198,6 +213,53 @@ if {"cts" in $STAGES} {
   report_clock_skew > $RUN/reports/skew_cts.rpt
 }
 
+# eco_slew_targets (GR_SLEW_FIX loop, env-gated): the max-slew / max-cap violators repair_design leaves alone
+#   GR_ECO_CLK=1   the driver of every violating clock net (a CLKBUF / CLKINV of the CTS tree; repair_design never touches clock nets) -> the X20 size
+#   GR_ECO_PORT=1  the input buffer of every violating data input port (driven by the SDC's BUFX2) -> BUFX2 (smallest input cap), moved onto its pin (legalised after)
+proc eco_slew_targets {} {
+  set ck [expr {[info exists ::env(GR_ECO_CLK)] && $::env(GR_ECO_CLK)}]
+  set pt [expr {[info exists ::env(GR_ECO_PORT)] && $::env(GR_ECO_PORT)}]
+  if {!$ck && !$pt} return
+  set blk [ord::get_db_block]
+  set f $::RUN/reports/eco_viol.tmp
+  report_check_types -max_slew -max_capacitance -violators > $f
+  set fh [open $f]; set vs {}
+  while {[gets $fh l] >= 0} { if {[string match *VIOLATED* $l]} { lappend vs [lindex $l 0] } }
+  close $fh
+  set done [dict create]; set nclk 0; set nport 0
+  foreach v [lsort -unique $vs] {
+    if {[string first / $v] < 0} {
+      if {!$pt || $v eq "clk_i"} continue
+      set bt [$blk findBTerm $v]
+      if {$bt eq "NULL" || [$bt getIoType] ne "INPUT"} continue
+      set bb [$bt getBBox]
+      foreach itm [[$bt getNet] getITerms] {
+        set i [$itm getInst]; set m [[$i getMaster] getName]; set nm [$i getName]
+        if {![string match BUFX* $m] || [dict exists $done $nm]} continue
+        dict set done $nm 1
+        if {$m ne "BUFX2"} { replace_cell $nm BUFX2 }
+        $i setLocation [$bb xMin] [$bb yMin]
+        incr nport
+      }
+      continue
+    }
+    if {!$ck} continue
+    set net [get_nets -quiet -of_objects [get_pins -quiet $v]]
+    if {$net eq ""} continue
+    foreach d [get_pins -quiet -of_objects $net -filter "direction==output"] {
+      set c [get_cells -of_objects $d]
+      set nm [get_full_name $c]; set ref [get_property $c ref_name]
+      if {[dict exists $done $nm]} continue
+      dict set done $nm 1
+      if {[string match CLKBUFX* $ref] && $ref ne "CLKBUFX20"} { replace_cell $nm CLKBUFX20; incr nclk }
+      if {[string match CLKINVX* $ref] && $ref ne "CLKINVX20"} { replace_cell $nm CLKINVX20; incr nclk }
+    }
+  }
+  puts "ECO_SLEW_TARGETS: upsized $nclk clock drivers, moved $nport input-port buffers"
+  # the edits leave the global-route parasitics inconsistent (EST-0104 in repair_design): re-estimate from the placement (GR_RD_OPTS slew margin covers the difference)
+  if {$nclk + $nport > 0} { estimate_parasitics -placement }
+}
+
 if {"groute" in $STAGES} {
   load_design cts
   set_propagated_clock [all_clocks]
@@ -205,6 +267,8 @@ if {"groute" in $STAGES} {
   set_global_routing_layer_adjustment Metal2-Metal9 0.2
   global_route -guide_file $RUN/route.guide -congestion_iterations 60 -allow_congestion -congestion_report_file $RUN/reports/congestion.rpt
   estimate_parasitics -global_routing
+  # GR_CLK_REPAIR (the large chip): buffer the clock nets that came out long in the global route (repair_design never touches clock nets); the timing repair below sees the new tree
+  if {[info exists ::env(GR_CLK_REPAIR)] && $::env(GR_CLK_REPAIR)} { repair_clock_nets }
   repair_design -verbose {*}$::RD_OPTS
   set GR_SETUP [expr {[info exists ::env(GR_SETUP_MARGIN)] ? $::env(GR_SETUP_MARGIN) : 0.4}]
   set GR_HOLD  [expr {[info exists ::env(GR_HOLD_MARGIN)]  ? $::env(GR_HOLD_MARGIN)  : 0.15}]
@@ -233,7 +297,34 @@ if {"groute" in $STAGES} {
     global_route -guide_file $RUN/route.guide -start_incremental
     global_route -end_incremental -congestion_iterations 30 -allow_congestion
   }
+  # GR_SLEW_FIX (rounds, default 0): design-rule repair LAST, on the global-route parasitics (the ones the sign-off uses), after every timing repair; each round is legalised and
+  # incrementally re-routed, and the loop stops as soon as no max-slew / max-cap violation is left
+  for {set it 0} {$it < [expr {[info exists ::env(GR_SLEW_FIX)] ? $::env(GR_SLEW_FIX) : 0}]} {incr it} {
+    estimate_parasitics -global_routing
+    set nsl [sta::max_slew_violation_count]
+    set ncp [sta::max_capacitance_violation_count]
+    puts "GR_SLEW_FIX round $it: max-slew violations $nsl, max-cap violations $ncp"
+    if {$nsl == 0 && $ncp == 0} { break }
+    # GR_RD_OPTS: options of this last repair only (e.g. a slew margin that covers the placement-RC estimate repair_design uses for the nets it rebuilds); default RD_OPTS
+    if {[info exists ::env(GR_CLK_REPAIR)] && $::env(GR_CLK_REPAIR)} { repair_clock_nets }
+    # GR_ECO_CLK / GR_ECO_PORT: targeted fixes repair_design does not make (eco_slew_targets below), on the global-route parasitics of this round
+    eco_slew_targets
+    repair_design -verbose {*}[expr {[info exists ::env(GR_RD_OPTS)] ? $::env(GR_RD_OPTS) : $::RD_OPTS}]
+    # GR_ECO_TIMING: the upsized clock drivers move the skew; re-repair setup / hold (placement parasitics: timing repair on the global-route parasitics right after an
+    # incremental route can crash, see GR_EXTRA)
+    if {[info exists ::env(GR_ECO_TIMING)] && $::env(GR_ECO_TIMING)} {
+      estimate_parasitics -placement
+      repair_timing -setup -setup_margin $GR_SETUP -verbose
+      repair_timing -hold -hold_margin $GR_HOLD -verbose
+    }
+    detailed_placement -use_diamond_legalizer -max_displacement {3000 600}
+    check_placement -verbose
+    global_route -guide_file $RUN/route.guide -start_incremental
+    global_route -end_incremental -congestion_iterations 30 -allow_congestion
+  }
   estimate_parasitics -global_routing -spef_file $RUN/groute.spef
+  puts "FINAL max-slew violations [sta::max_slew_violation_count], max-cap violations [sta::max_capacitance_violation_count]"
+  report_check_types -max_slew -max_capacitance -violators -digits 3 > $RUN/reports/slew_groute.rpt
   write_db $RUN/groute.odb
   write_verilog $RUN/groute.v
   rpt groute

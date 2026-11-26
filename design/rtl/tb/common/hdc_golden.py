@@ -85,6 +85,9 @@ def write_class_image(job_dir: Path, mdl: dict, factorized: bool) -> None:
         else:
             for t in range(T):
                 f.write(f"{sum(int(hv[i, t, j]) << (k * i + j) for i in range(n) for j in range(k)):0{w}x}\n")
+            with open(job_dir / "cbias.mem", "w") as g:       # CLASS_PACKED: ||C_i,t||_1 per timestep (bias_sram); unused otherwise
+                for t in range(T):
+                    g.write(f"{sum(int(hv[i, t].sum()) << (wa * i) for i in range(n)):0{(n * wa + 3) // 4}x}\n")
 
 
 def write_job(job_dir: Path, mdl: dict, factorized: bool, samples: list, thresholds: list, thetas: list, exit_en: list, gap_mode: int = 0, sim_seed: int = 1,

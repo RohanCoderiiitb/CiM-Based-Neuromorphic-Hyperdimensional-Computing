@@ -108,7 +108,7 @@ def synth(build: str, out: Path, g: int, lib_corner: str, period: float, dont_us
     v = re.sub(r"\b(wire|reg|output|input) signed\b", r"\1", v)           # the P&R readers do not take `signed` in net declarations
     raw.write_text(v)
     (out / "const_ports.json").write_text(json.dumps(const_ports, indent=1))
-    (out / "netlist.v").write_text(re.sub(r"\b(cim_macro|hdc_class_array|sign_sram) #\((?:\s*\.\w+\([^)]*\),?)+\s*\)", r"\1", v))
+    (out / "netlist.v").write_text(re.sub(r"\b(cim_macro|hdc_class_array|sign_sram|bias_sram) #\((?:\s*\.\w+\([^)]*\),?)+\s*\)", r"\1", v))
     txt = (out / "stat.txt").read_text()
     m = re.findall(r"Chip area for (?:top )?module\s+'?\\?[^':\n]+'?\s*:\s*([\d.eE+\-]+)", txt)
     d = dict(area_um2=float(m[-1]) if m else None, wall_s=round(time.time() - t0), **S.parse_stat(txt), stub=str(stub))

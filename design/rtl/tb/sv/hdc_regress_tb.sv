@@ -7,7 +7,7 @@
 //   job.txt          geometry  n_samples  gap_mode  seed                                    (decimal)
 //                    per sample: n_events  thresh[0..19]  gap_seed  theta  exit_en            (decimal, signed)
 //   weights_macro<m>.mem   five 32-bit-per-line hex files (Phase 0 export format)
-//   cmain.mem  csign.mem  cbias.mem   the class image (see hdc_pkg): hex words, address 0 first (csign / cbias only when FACTORIZED)
+//   cmain.mem  csign.mem  cbias.mem   the class image (see hdc_pkg): hex words, address 0 first (csign only when FACTORIZED; cbias: 1 word factorized, T words unfactorized with CLASS_PACKED)
 //   events.bin       big-endian uint16 AER words (uint32 when W_AER > 16), samples concatenated
 // Output (+out=<file>):  per timestep   TS <sample> <t> <spikes hex> <20 X> <20 V> <11 stats> <N scores> <top1_idx> <top1> <top2> <fire>
 //                        per sample     END <sample> <cycles_inf> <cycles_ingest> <cycles_query> <events_ingested> <stall> <idle> <events_total> <assert_bits> <hdc_assert> <ts_seen>
@@ -156,7 +156,7 @@ module hdc_regress_tb;
   logic [31:0] wmem[N_MACROS*N_INPUTS];
   logic [N_CLASSES_P*N_SPK-1:0] cmain[128];
   logic [N_CLASSES_P-1:0] csign[128];
-  logic [N_CLASSES_P*W_AGREE-1:0] cbias[1];
+  logic [N_CLASSES_P*W_AGREE-1:0] cbias[128];
   integer fd_out, fd_job, fd_ev;
   string job_dir, out_name, path;
   integer geometry, n_samples, gap_mode, seed;
@@ -267,6 +267,12 @@ module hdc_regress_tb;
         cm_tmp = '0;
         cm_tmp[N_CLASSES_P*W_AGREE-1:0] = cbias[0];
         cm_write(CM_SEL_BIAS, 0, cm_tmp);
+      end else if (CLASS_PACKED != 0) begin
+        for (a = 0; a < N_TIMESTEPS; a++) begin  // the unfactorized store read in memory: per-timestep bias table
+          cm_tmp = '0;
+          cm_tmp[N_CLASSES_P*W_AGREE-1:0] = cbias[a];
+          cm_write(CM_SEL_BIAS, a, cm_tmp);
+        end
       end
       reloading = 1'b0;
     end
@@ -415,6 +421,9 @@ module hdc_regress_tb;
       $readmemh(path, csign, 0, N_TIMESTEPS - 1);
       $sformat(path, "%0s/cbias.mem", job_dir);
       $readmemh(path, cbias, 0, 0);
+    end else if (CLASS_PACKED != 0) begin
+      $sformat(path, "%0s/cbias.mem", job_dir);
+      $readmemh(path, cbias, 0, N_TIMESTEPS - 1);
     end
     $sformat(path, "%0s/events.bin", job_dir);
     fd_ev = $fopen(path, "rb");

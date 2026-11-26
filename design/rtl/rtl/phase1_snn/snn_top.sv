@@ -1,8 +1,4 @@
-// snn_top.sv - Phase 1E top level: events in, 20 spike bits out, once per timestep, N_TIMESTEPS timesteps.
-//   event -> addr_gen -> count_mem -> [plane_seq -> cim_macro (behavioural crossbar) -> shift_accum] -> if_neuron_array -> spike_reg
-//                          ^ event_ctr decides when the timestep ends;  snn_ctrl sequences everything.
-// ROWS_PER_GROUP (g) and N_PARALLEL_COLS are parameters: the output raster is bit-identical for every value (tests/test_g_sweep).
-// `group_idx_o` / `rd_*_o` expose each crossbar read so the analog side can select its per-group comparator ladder (1B).
+// snn_top.sv - SNN top level: events in, one spike vector out per timestep.
 
 
 
@@ -60,7 +56,7 @@ import cim_neurohdc_pkg::W_X;
 module snn_top #(
     parameter int ROWS_PER_GROUP = ROWS_PER_GROUP_DEFAULT,
     parameter int N_PARALLEL_COLS = N_PARALLEL_COLS_DEFAULT,
-    parameter bit PLANE_SKIP_EN = PLANE_SKIP_EN_DEFAULT,  // reserved: the scan sequencer never reads an empty (bit-plane, group)
+    parameter bit PLANE_SKIP_EN = PLANE_SKIP_EN_DEFAULT,  // reserved: the sequencer never reads empty bit-planes
     parameter bit INSTRUMENT_EN = INSTRUMENT_EN_DEFAULT,
     parameter bit CLOCK_GATING = CLOCK_GATING_DEFAULT,
     parameter bit OPERAND_ISOLATION = OPERAND_ISOLATION_DEFAULT,
@@ -80,19 +76,20 @@ module snn_top #(
     // run control
     input  logic                     start_i,
     input  logic                     ingest_en_i,
-    input  logic                     abort_i,         // one-cycle request: RUN -> IDLE from any run state, per-sample state cleared, weights kept
+    input  logic                     scan_hold_i,  // hold the scan while the class array is read
+    input  logic                     abort_i,  // one-cycle request
     // AER event stream (valid/ready)
     input  logic                     ev_valid_i,
     input  logic [        W_AER-1:0] ev_aer_i,
     output logic                     ev_ready_o,
-    // extra lanes: the next events of the stream, consumed in the same cycle as lane 0 (a prefix: lane k only if lanes below it are) or not at all
+    // extra lanes: the next events, consumed with lane 0
     input  logic [          N_XL-1:0] evx_valid_i,
     input  logic [   N_XL*W_AER-1:0] evx_aer_i,
     output logic [          N_XL-1:0] evx_ready_o,
     // result
     output logic [    N_NEURONS-1:0] spike_o,
     output logic                     spike_valid_o,
-    output logic                     spike_valid_fast_o,  // = spike_valid_o every cycle; LOCAL_QUERY_BUSY: a copy on the free clock (enable = the scan clock's enable), placed by the intake control
+    output logic                     spike_valid_fast_o,  // = spike_valid_o every cycle
     output logic [      W_TSTEP-1:0] spike_tstep_o,
     output logic                     done_o,
     output logic [              1:0] state_o,
@@ -117,9 +114,9 @@ module snn_top #(
     output logic [       W_STAT-1:0] ts_cycles_o,
     output logic [       W_STAT-1:0] ts_cycles_ingest_o,
     output logic [       W_STAT-1:0] cyc_total_o,
-    output logic [              7:0] assert_fail_o        // one sticky bit per block that carries assertions + top
+    output logic [              7:0] assert_fail_o  // one sticky bit per block that carries assertions + top
 );
-  // ------------------------------------------------------------------ clock domains (module-level gating: the always-on trunk only feeds the ingest logic and the controller)
+  // clock domains
   logic clk_scan, clk_cfg, scan_clk_en, cfg_clk_en;
   if (CLOCK_GATING) begin : g_cg
     clk_gate u_cg_scan (
@@ -167,8 +164,8 @@ module snn_top #(
     assign thresh_flat[j*W_THRESH+:W_THRESH] = thresh_q[j];
   end
 
-  // ------------------------------------------------------------------ [A] address generator
-  logic geom_dvs;  // the configured AER field width selects the geometry (128x128 or 34x34)
+  // [A] address generator
+  logic geom_dvs;  // the configured AER field width selects the geometry
   logic [W_ADDR-1:0] ev_addr;
   assign geom_dvs = (aer_shift_q == W_BIT_IDX'(AER_SHIFT_DVS));
 
@@ -193,7 +190,7 @@ module snn_top #(
   logic ev_accept, sample_clr, wl_start, wl_done;
   logic [N_LANES-1:0] acc_vec, bnd_pre;
   logic cm_in_ready, dirty_clr, dirty_clr_set;
-  assign cm_in_ready = 1'b1;  // count_mem takes N_LANES events every cycle (lane-private counters)
+  assign cm_in_ready = 1'b1;  // count_mem takes N_LANES events every cycle
   logic [2*(N_INPUTS/ROWS_PER_GROUP/N_DIRTY_GS)-1:0] dirty;
   logic [W_LANES-1:0] n_acc;
   logic bnd_acc;
@@ -201,11 +198,11 @@ module snn_top #(
   logic [W_TSTEP-1:0] ev_tstep;
   logic sample_done;
   logic ctrl_done, spikes_done, seq_busy_unused, wl_busy_unused;
-  localparam int W_M = $clog2(ROWS_PER_GROUP + 1);  // bits of one match count: 0..g
+  localparam int W_M = $clog2(ROWS_PER_GROUP + 1);  // bits of one match count
   logic cm_busy, cm_fwd, cm_wipe;
   logic ing_sel, scan_set;
   logic ctr_ready;
-  logic cm_ready;                       // declared before the controller instance that reads it (Icarus does not accept use before declaration)
+  logic cm_ready;  // declared before the controller instance that reads it
   logic [W_STAT-1:0] sq_active;
   logic [W_NEVENTS-1:0] cm_chk_expected;
   logic seq_start, seq_done, acc_clr, neuron_upd, spike_load;
@@ -221,6 +218,7 @@ module snn_top #(
       .load_start_i       (load_start_i),
       .start_i            (start_i),
       .ingest_en_i        (ingest_en_i),
+      .scan_hold_i        (scan_hold_i),
       .abort_i            (abort_i),
       .ev_valid_i         (ev_valid_i),
       .ev_ready_o         (ev_ready_o),
@@ -274,7 +272,7 @@ module snn_top #(
       .assert_fail_o      (assert_fail_o[0])
   );
 
-  // lane k > 0 is consumed together with the lanes below it, never behind a timestep boundary, and only if the count memory has room for it
+  // lane k > 0 is consumed only together with the lanes below it
   always_comb begin
     acc_vec[0] = ev_accept;
     for (int k = 1; k < N_LANES; k++) acc_vec[k] = acc_vec[k-1] && evx_valid_i[k-1] && !bnd_pre[k-1];
@@ -283,7 +281,7 @@ module snn_top #(
   end
   assign evx_ready_o = acc_vec[N_LANES-1:1];
 
-  // ------------------------------------------------------------------ [C] event counter
+  // [C] event counter
   event_ctr u_event_ctr (
       .clk_i        (clk_i),
       .rst_n_i      (rst_n_i),
@@ -301,12 +299,12 @@ module snn_top #(
       .assert_fail_o(assert_fail_o[1])
   );
 
-  // ------------------------------------------------------------------ [B] counters (SRAM macro), [D] scan sequencer
+  // [B] counters (SRAM macro), [D] scan sequencer
   logic [ROWS_PER_GROUP*W_COUNT-1:0] scan_q;
   logic scan_qv, scan_re;
   logic [W_GRP-1:0] scan_grp;
 
-  logic scan_clr;  // declared before count_mem, which reads it (Icarus does not accept use before declaration)
+  logic scan_clr;  // declared before count_mem, which reads it
   count_mem u_count_mem (
       .clk_i         (clk_i),
       .rst_n_i       (rst_n_i),
@@ -379,7 +377,7 @@ module snn_top #(
   assign group_idx_o  = W_GRP'(rd_band);
   assign bitrow_idx_o = row_sel;
 
-  // ------------------------------------------------------------------ [F] weight load + [E] behavioural crossbar
+  // [F] weight load + [E] behavioural crossbar
   logic wr_en;
   logic [W_MACRO_IDX-1:0] wr_macro;
   logic [W_ADDR-1:0] wr_addr;
@@ -425,7 +423,7 @@ module snn_top #(
       .m_o            (m_data)
   );
 
-  // ------------------------------------------------------------------ [G] shift / accumulate
+  // [G] shift / accumulate
   shift_accum #(
       .ROWS_PER_GROUP (ROWS_PER_GROUP),
       .N_PARALLEL_COLS(N_PARALLEL_COLS)
@@ -444,7 +442,7 @@ module snn_top #(
       .assert_fail_o(assert_fail_o[5])
   );
 
-  // ------------------------------------------------------------------ [H] neurons, [I] spike register
+  // [H] neurons, [I] spike register
   logic [N_NEURONS-1:0] neuron_spike;
   logic upd_done;
 
@@ -481,8 +479,7 @@ module snn_top #(
       .assert_fail_o(assert_fail_o[7])
   );
 
-  // LOCAL_QUERY_BUSY (the large chip): a copy of spike_reg's valid flop for the intake hold in the top. spike_reg runs on clk_scan, i.e. clk_i enabled by scan_clk_en, so the copy
-  // on clk_i with that enable, the same clear and the same D is equal to spike_valid_o in every cycle (asserted below); it avoids the late gated clock and the long wire
+  // LOCAL_QUERY_BUSY (the large chip)
   if (LOCAL_QUERY_BUSY && CLOCK_GATING) begin : g_sv_fast
     logic sv_q;
     always_ff @(posedge clk_i) begin
@@ -499,7 +496,7 @@ module snn_top #(
     assign spike_valid_fast_o = spike_valid_o;
   end
 
-  // the sample is finished only when the controller is back in DONE (ready for a new start) AND all T spike strobes were produced
+  // the sample is finished when the controller is in DONE and all T spike vectors are out
   assign done_o = ctrl_done && spikes_done;
 
   logic unused_ok;

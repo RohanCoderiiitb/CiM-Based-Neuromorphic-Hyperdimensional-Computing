@@ -1,7 +1,4 @@
-// top2_tree.sv - leader (value + lowest index) and SECOND-LARGEST VALUE of N unsigned scores by a binary tournament of pairwise merges. No sort.
-//   merge(l, r):  l.v >= r.v ? { l.v, l.i, max(l.v2, r.v) } : { r.v, r.i, max(r.v2, l.v) }       (left holds the lower indices, so a tie keeps the lower index)
-// Two classes tied for the lead give second == leader (margin 0). The leaf's "second" is 0: scores are >= 0, so this phantom entry never exceeds a real one (N >= 2).
-// Depth ceil(log2 N) comparator levels. Reference: design/reference_model/model/fixedpoint/hdc_query.py top2_tournament.
+// top2_tree.sv - leader and second-largest score by a binary tournament.
 module top2_tree #(
     parameter int N = 10,
     parameter int W = 11,

@@ -1,11 +1,4 @@
-// event_ctr.sv - block C. Decides when a timestep ends: event j (1-based) belongs to timestep t when ceil(t n/T) < j <= ceil((t+1) n/T), so a timestep holds N_e or N_e+1 events - never a fixed count.
-//
-// n = N_e T + r (0 <= r < T). The size of timestep t is  N_e + [ceil((t+1) r/T) - ceil(t r/T)]  =  N_e + (r > e_t)  with the 7-bit state  e_t = T ceil(t r/T) - t r  (e_0 = 0,
-// e_{t+1} = e_t - r + T if r > e_t else e_t - r). That is the same rule as the earlier `acc += T; if (acc >= n) acc -= n` accumulator (snn_ctrl asserts the floor/ceil bin sizes at every hand-over),
-// but the per-event hardware is a DOWN-COUNTER of the events left in the timestep (`left_q`): lane k ends the timestep iff left <= k+1, a compare of a register against a constant. N_LANES
-// events can be accepted in one cycle (a PREFIX of the lanes); the controller accepts no lane behind the first one that ends the timestep.
-// N_e and r come from a restoring divider (n / T, one bit per cycle, W_NEVENTS cycles) that runs when the host writes n: `ready_o` is low meanwhile (and until the sample-start load has happened), so
-// the first event of a sample waits at most W_NEVENTS + 1 cycles. n >= T is required (a timestep would otherwise hold no event): rejected loudly (assertion).
+// event_ctr.sv - event counter that decides when a timestep ends.
 import cim_neurohdc_pkg::N_LANES;
 import cim_neurohdc_pkg::N_TIMESTEPS;
 import cim_neurohdc_pkg::W_LANES;
@@ -15,21 +8,21 @@ import cim_neurohdc_pkg::W_TSTEP;
 module event_ctr (
     input  logic                 clk_i,
     input  logic                 rst_n_i,
-    input  logic                 clr_i,          // sample start: first timestep, counters cleared
-    input  logic                 cfg_n_we_i,     // write the sample's event count n
+    input  logic                 clr_i,  // sample start
+    input  logic                 cfg_n_we_i,  // write the sample's event count n
     input  logic [W_NEVENTS-1:0] cfg_n_i,
-    input  logic [W_LANES-1:0]   n_acc_i,        // lanes accepted this cycle (a prefix; 0 = none)
-    output logic [N_LANES-1:0]   bnd_pre_o,      // lane k, if accepted, ends its timestep (valid for the first such lane)
-    output logic                 bnd_acc_o,      // the last accepted lane ends its timestep (combinational)
-    output logic                 ready_o,        // the divider is idle and the sample-start load is done
-    output logic [  W_TSTEP-1:0] tstep_o,        // timestep this event belongs to
+    input  logic [W_LANES-1:0]   n_acc_i,  // lanes accepted this cycle
+    output logic [N_LANES-1:0]   bnd_pre_o,  // lane k, if accepted, ends its timestep
+    output logic                 bnd_acc_o,  // the last accepted lane ends its timestep (combinational)
+    output logic                 ready_o,  // the divider is idle and the sample-start load is done
+    output logic [  W_TSTEP-1:0] tstep_o,  // timestep this event belongs
     output logic [W_NEVENTS-1:0] n_o,
-    output logic [W_NEVENTS-1:0] ev_total_o,     // events accepted so far in this sample
+    output logic [W_NEVENTS-1:0] ev_total_o,  // events accepted so far in this sample
     output logic                 sample_done_o,  // all T boundaries emitted
     output logic                 assert_fail_o
 );
   localparam int T = N_TIMESTEPS;
-  localparam int W_R = $clog2(T) + 1;  // remainder register width (rem < T, and the working value 2 rem + 1 < 2 T)
+  localparam int W_R = $clog2(T) + 1;  // remainder register width
   localparam int W_DC = $clog2(W_NEVENTS + 1);
 
   logic [W_NEVENTS-1:0] n_q;
@@ -126,7 +119,7 @@ module event_ctr (
     end
   end
 
-  // ------------------------------------------------------------------ assertions (simulation only; never disabled)
+  // assertions
   logic fail_q;
   assign assert_fail_o = fail_q;
 `ifndef SYNTHESIS

@@ -62,3 +62,12 @@ design/rtl/results/scratch/
 
 # ASL-DVS golden traces, 50-65 MB each (studies/algorithm/phase4_more_datasets/src/export_asldvs.py --model unf rebuilds them)
 /design/reference_model/tb/vectors/asldvs/*_seed*.npz
+# intermediate regression tags of the 2026-11-24..27 closure work (finals tracked: w21_*, T_asl_*; w17_* for final_design_v5.md)
+/design/rtl/results/hdc/J_asl_*
+/design/rtl/results/hdc/K_asl_*
+/design/rtl/results/hdc/R_asl_*
+/design/rtl/results/hdc/S_asl_*
+/design/rtl/results/hdc/w18_*
+/design/rtl/results/hdc/w19_*
+/design/rtl/results/hdc/w20_*
+/design/rtl/results/hdc/x1_*

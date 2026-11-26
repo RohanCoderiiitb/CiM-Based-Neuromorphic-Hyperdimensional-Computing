@@ -28,7 +28,7 @@ from tb.common import hdc_golden as H  # noqa: E402
 PDK_LIB = ROOT.parents[1] / "45_nm_PDK" / "cadence" / "cadence_45nm" / "lib"
 import os
 RR = Path(os.environ["CIM_RTL_ROOT"]) if os.environ.get("CIM_RTL_ROOT") else ROOT
-BEHAV = [p for p in (RR / "rtl/phase1_snn/cim_macro.sv", RR / "rtl/phase2_hdc/hdc_class_array.sv", RR / "rtl/phase1_snn/count_sram.sv", RR / "rtl/phase2_hdc/sign_sram.sv") if p.exists()]
+BEHAV = [p for p in (RR / "rtl/phase1_snn/cim_macro.sv", RR / "rtl/phase2_hdc/hdc_class_array.sv", RR / "rtl/phase1_snn/count_sram.sv", RR / "rtl/phase2_hdc/sign_sram.sv", RR / "rtl/phase2_hdc/bias_sram.sv") if p.exists()]
 P.PKGS = [RR / "rtl/pkg/cim_neurohdc_pkg.sv", RR / "rtl/pkg/hdc_pkg.sv"]
 ICG = HERE / "icg_models_all.v"
 

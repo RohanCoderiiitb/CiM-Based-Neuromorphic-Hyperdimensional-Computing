@@ -1,9 +1,4 @@
-// if_neuron_array.sv - block H. 20 integrate-and-fire neurons:   Vp = V + X ;  spike = (Vp >= thresh) ;  V = spike ? 0 : Vp
-// No leak, no bias, no decay, no shift (F = 0). V is W_V = 26 bits signed in flip-flops (never ReRAM: 2000 writes/inference). V drifts NEGATIVE without bound (hard reset only caps it from above).
-// thresh_shared_i: every neuron compares against threshold register 0 (N-MNIST per-tensor quantisation).
-// V + X is formed by ACCUMULATION: every crossbar read adds its contribution straight into V (no X register). Neuron-major columns: a pass senses all 8 weight bit-planes of PN = N_PARALLEL_COLS / 8
-// neurons, so PN lane adders serve all 20 neurons (lane l works on neuron pass*PN + l) and the threshold compare + reset runs lane by lane over the same N_PASSES cycles (upd_i is held for N_PASSES cycles).
-// V wraps modulo 2^W_V in the middle and is exact at the update (V + X fits W_V by construction).
+// if_neuron_array.sv - integrate-and-fire neurons: V += X, spike when V >= threshold, then reset to 0.
 import cim_neurohdc_pkg::F_FRAC;
 import cim_neurohdc_pkg::N_PARALLEL_COLS_DEFAULT;
 import cim_neurohdc_pkg::W_WEIGHT;
@@ -20,17 +15,17 @@ module if_neuron_array #(
 ) (
     input  logic                          clk_i,
     input  logic                          rst_n_i,
-    input  logic                          clr_i,            // sample start: V = 0
-    input  logic                          acc_i,            // add one read's contribution d_i to V of neurons pass*PN .. pass*PN+PN-1
+    input  logic                          clr_i,  // sample start
+    input  logic                          acc_i,  // add one read's contribution d_i to V
     input  logic [       W_PASS-1:0]      acc_pass_i,
     input  logic [         PN*W_V-1:0]    d_i,
-    input  logic                          upd_i,            // end of the MVM: threshold compare and hard reset, lane by lane over NP cycles (held high for NP cycles)
+    input  logic                          upd_i,  // end of the MVM
     input  logic [N_NEURONS*W_THRESH-1:0] thresh_i,
     input  logic                          thresh_shared_i,
-    output logic [         N_NEURONS-1:0] spike_o,          // registered, valid the cycle after the last upd_i cycle
-    output logic                          upd_done_o,       // registered copy of upd_i
-    output logic [     N_NEURONS*W_V-1:0] v_o,              // DEBUG_EXPOSE_V
-    output logic [     N_NEURONS*W_X-1:0] x_o,              // DEBUG (simulation only): X of the timestep, held from its update; tied to zero in the synthesised chip
+    output logic [         N_NEURONS-1:0] spike_o,  // registered, valid the cycle after the last upd_i cycle
+    output logic                          upd_done_o,  // registered copy of upd_i
+    output logic [     N_NEURONS*W_V-1:0] v_o,  // DEBUG_EXPOSE_V
+    output logic [     N_NEURONS*W_X-1:0] x_o,  // DEBUG (simulation only)
     output logic                          assert_fail_o
 );
   logic signed [W_V-1:0] v_q[N_NEURONS];
@@ -38,8 +33,7 @@ module if_neuron_array #(
   logic upd_q;
   logic [W_PASS-1:0] up_cnt_q;  // update lane group
 
-  // ---------------------------------------------------------------- accumulate: PN shared adders
-  // (if/else on signed variables, not ?: with an unsized '0 - that would make the expression unsigned)
+  // accumulate: PN shared adders
   logic signed [W_V-1:0] a_sum[PN];
   always_comb begin
     for (int l = 0; l < PN; l++) begin
@@ -98,7 +92,7 @@ module if_neuron_array #(
   logic fail_q;
   assign assert_fail_o = fail_q;
 `ifndef SYNTHESIS
-  // reference X for the regression: V just before the update minus V just after the previous update (or 0 at the sample start)
+  // reference X for the regression
   logic signed [W_V-1:0] vprev_q[N_NEURONS];
   logic signed [W_X-1:0] xdbg_q[N_NEURONS];
   always_ff @(posedge clk_i) begin

@@ -63,11 +63,22 @@ if x + colw > m + cw:
 import os
 if os.environ.get("FP_COL_TOP") == "1":     # the large chip: the column hangs from the top of the digital region (under the crossbar), against the right edge; with HDC_ORI=MX (flow.tcl) the class memory's
     x = m + cw - colw - 5                      # pin edge (the LEF top) is mirrored to face the logic, and its write port is near the right-edge class-image pins (flow.tcl CM_PINS_RIGHT)
-    y = cim_y - 10
-    for n, w, h in col:
-        y -= h
-        lines.append(f"set HDC_X {x:.2f}\nset HDC_Y {y:.2f}" if n == "HDC" else f"set MAC_{n}_X {x:.2f}\nset MAC_{n}_Y {y:.2f}")
-        y -= 10
+    if os.environ.get("FP_TOP_ROW") == "1":
+        # one ROW under the crossbar instead of a column: the class array (CLASS_PACKED: it shares the crossbar's sense channels) at the right edge, the other small macros to its
+        # left, every pin edge facing the logic below (class array mirrored by HDC_ORI=MX; the SRAM macros have their pins on the LEF bottom)
+        xr = m + cw - 5
+        for n, w, h in sorted(col, key=lambda c: c[0] != "HDC"):
+            xr -= w
+            yt = cim_y - 10 - h
+            lines.append(f"set HDC_X {xr:.2f}\nset HDC_Y {yt:.2f}" if n == "HDC" else f"set MAC_{n}_X {xr:.2f}\nset MAC_{n}_Y {yt:.2f}")
+            xr -= 10
+        y = cim_y - 10
+    else:
+        y = cim_y - 10
+        for n, w, h in col:
+            y -= h
+            lines.append(f"set HDC_X {x:.2f}\nset HDC_Y {y:.2f}" if n == "HDC" else f"set MAC_{n}_X {x:.2f}\nset MAC_{n}_Y {y:.2f}")
+            y -= 10
     col = []
     y = core_y0
 y = core_y0 + 5 if col else y

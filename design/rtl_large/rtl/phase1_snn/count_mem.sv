@@ -1,18 +1,5 @@
-// count_mem.sv - block B. 512 event counters x W_COUNT bits, LANE-PRIVATE: every input lane has its own copy of the counter array, the count of an address is the SUM of its N_LANES lane
-// counters. Two sets (ping-pong: the ingest side writes one set while the scan side reads and clears the other); a lane's array of one set is N_COUNT_BANKS single-port SRAM macros
-// (count_sram, 128 words each, bank = low address bits), every macro DOUBLE-PUMPED (read first half, write second half of a cycle).
-//
-// INGEST. Lane k never meets another lane: an accepted event reads its own counter at once (the one bank the address selects; the SRAM registers the address); in the next cycle (s2) the counter + 1 is computed
-//   over a FULL cycle and registered (s3); s3 writes it back in the second half of its cycle (only wires between the s3 register and the macro's falling-edge write port).
-//   No queue, no dispatch, no merge, no back-pressure: N_LANES events are taken EVERY cycle, and an event address reaches one register and the address pins of one lane's macros.
-//   Hazard: an event right behind an event to the same counter in its lane reads the counter before that write lands -> it takes the value from s3 instead (s2_f). Two cycles apart is safe:
-//   the write (falling edge) precedes the read capture (rising edge) of the same cycle.
-//   dirty: the flag of every counter block (N_DIRTY_GS groups) that received an event, per set; the registers are clocked only when a flag changes.
-// SCAN (plane_seq). The sequencer reads one GROUP (row `scan_grp_i` of every bank of every lane of set `scan_set_i`) per cycle; the next cycle q_o holds the group's N_COUNT_BANKS counts
-//   (lane sums) with `scan_qv_o`. In that cycle the sequencer says with `scan_clr_i` whether the group is finished (no count bit is left for a later pass); a finished group is cleared in
-//   the second half of the following cycle - only the lane counters that are not zero are written. The timestep wipe is a side effect of the scan.
-// SWEEP. After reset and after `flush_i` (abort) all macros are cleared by a sweep (one row per cycle); ready_o is low meanwhile and the controller accepts no event.
-// Address and data wires of a lane's macros are zero when that lane does not access them; the scan adders see zeros outside a scan.
+// count_mem.sv - lane-private ping-pong event counters in count-SRAM banks, with the scan read and clear.
+import cim_neurohdc_pkg::FAST_SCAN_ADD;
 import cim_neurohdc_pkg::LB_COUNT;
 import cim_neurohdc_pkg::LOCAL_QUERY_BUSY;
 import cim_neurohdc_pkg::N_BANK_WORDS;
@@ -29,25 +16,25 @@ module count_mem #(
 ) (
     input  logic                       clk_i,
     input  logic                       rst_n_i,
-    input  logic [      N_LANES-1:0]   ev_valid_i,      // accepted events this cycle (a prefix of the lanes)
+    input  logic [      N_LANES-1:0]   ev_valid_i,  // accepted events this cycle (a prefix of the lanes)
     input  logic [N_LANES*W_ADDR-1:0]  ev_addr_i,
-    input  logic                       wipe_i,          // ignored: the scan clears what it reads
-    input  logic                       flush_i,         // abort: drop the pipeline and clear all counters (sweep)
-    input  logic                       ing_sel_i,       // counter set the ingest side uses (ping-pong: the scan works on the other one)
-    input  logic                       scan_set_i,      // counter set the scan reads
+    input  logic                       wipe_i,  // ignored: the scan clears what it reads
+    input  logic                       flush_i,  // abort: drop the pipeline and clear all counters (sweep)
+    input  logic                       ing_sel_i,  // counter set the ingest side uses
+    input  logic                       scan_set_i,  // counter set the scan reads
     // scan port
-    input  logic                       scan_re_i,       // read one whole group: row `scan_grp_i` of every bank
+    input  logic                       scan_re_i,  // read one whole group
     input  logic [W_BANK_ADDR-1:0]     scan_grp_i,
-    output logic [N_COUNT_BANKS*W_COUNT-1:0] q_o,       // the group read in the previous cycle (word w = bank w = sum of the lane counters)
-    output logic                       scan_qv_o,       // q_o is a new scan group (one cycle after its scan_re_i)
-    input  logic                       scan_clr_i,      // with scan_qv_o: the group in q_o is finished, clear it
-    output logic [2*N_SG-1:0]          dirty_o,         // per counter set: the counter blocks that received an event since the set was last cleared
-    input  logic                       dirty_clr_i,     // the scan of set dirty_clr_set_i is complete: clear its flags
+    output logic [N_COUNT_BANKS*W_COUNT-1:0] q_o,  // the group read in the previous cycle
+    output logic                       scan_qv_o,  // q_o is a new scan group (one cycle after its scan_re_i)
+    input  logic                       scan_clr_i,  // with scan_qv_o
+    output logic [2*N_SG-1:0]          dirty_o,  // per counter set
+    input  logic                       dirty_clr_i,  // the scan of set dirty_clr_set_i is complete
     input  logic                       dirty_clr_set_i,
-    output logic                       busy_o,          // an event is still in the read-modify-write pipeline
-    output logic                       ready_o,         // no sweep in progress
-    output logic                       fwd_o,           // stat pulse of the queued design (always 0: nothing is merged here)
-    input  logic                       chk_i,           // assertion strobe: compare the sum of the counters scanned with chk_expected_i
+    output logic                       busy_o,  // an event is still in the read-modify-write pipeline
+    output logic                       ready_o,  // no sweep in progress
+    output logic                       fwd_o,  // stat pulse of the queued design
+    input  logic                       chk_i,  // assertion strobe
     input  logic [W_NEVENTS-1:0]       chk_expected_i,
     output logic                       assert_fail_o
 );
@@ -56,12 +43,12 @@ module count_mem #(
   localparam int LGD = $clog2(N_DIRTY_GS);
   localparam int W_SG = $clog2(N_SG);
 
-  // a + 1 with PARALLEL-PREFIX carries (this sits between the SRAM read data and its write data inside the half cycle of the double-pumped port)
+  // a + 1 with PARALLEL-PREFIX carries
   function automatic logic [W_COUNT-1:0] inc1(input logic [W_COUNT-1:0] a);
     logic [W_COUNT-1:0] m;
     for (int i = 0; i < W_COUNT; i++) begin
       m       = (W_COUNT'(1) << i) - W_COUNT'(1);
-      inc1[i] = a[i] ^ ((a & m) == m);  // carry into bit i: all lower bits are 1
+      inc1[i] = a[i] ^ ((a & m) == m);  // carry into bit i
     end
   endfunction
   function automatic logic [LB_COUNT-1:0] bank_of(input logic [W_ADDR-1:0] a);
@@ -74,8 +61,7 @@ module count_mem #(
   logic                   sweep_q;
   logic [W_BANK_ADDR-1:0] sweep_cnt_q;
 
-  // ------------------------------------------------------------------ the two pipeline stages of every lane: stage (read) and s2 (write back)
-  // the read is issued straight from the accepted event (the SRAM registers its own address): no stage register in front of the macros
+  // the two pipeline stages of every lane
   logic [NL-1:0]      st_v_q, s2_v_q, s2_f_q, s3_v_q;
   logic [W_ADDR-1:0]  st_a_q[NL];
   assign st_v_q = ev_valid_i;
@@ -113,8 +99,7 @@ module count_mem #(
   assign ready_o = !sweep_q;
   assign fwd_o   = 1'b0;
 
-  // ------------------------------------------------------------------ dirty flags: one per block of N_DIRTY_GS groups, per set; clocked only when a flag changes
-  // PER LANE: a group scan reads only the lanes that received an event in its block (a lane that did not holds zeros there)
+  // dirty flags: one per block of N_DIRTY_GS groups, per set
   logic [N_SG-1:0] dirty_q[2][NL];
   logic [N_SG-1:0] set_mask[NL];
   logic [NL-1:0]   new_any;
@@ -150,7 +135,7 @@ module count_mem #(
   logic [W_BANK_ADDR-1:0] clr_grp_q;
   logic [NB-1:0]          nz_q[NL];  // lane counters of the group to clear that are not zero
   logic [W_COUNT-1:0]     rdata[2][NL][NB];
-  logic [NL-1:0]          ssl;   // per-lane scan set (= scan_set_q; see g_ssl)
+  logic [NL-1:0]          ssl;  // per-lane scan set
   always_ff @(posedge clk_i) begin
     if (!rst_n_i || flush_i) begin
       scan_re_q  <= 1'b0;
@@ -189,7 +174,7 @@ module count_mem #(
     end
   end
 
-  // ------------------------------------------------------------------ ONE incrementer per lane, on the counter the lane read from the ingest set (or the value s3 is writing: hazard)
+  // ONE incrementer per lane, on the counter the lane read from the ingest set
   logic [W_COUNT-1:0] rd_ing[NL];
   always_comb begin
     for (int k = 0; k < NL; k++) begin
@@ -210,7 +195,7 @@ module count_mem #(
       logic [   W_COUNT-1:0]  wd;
       assign l_r = ing_in && st_v_q[k];
       assign l_w = ing_in && s3_v_q[k] && !sweep_q && !clr_w;
-      // one address / data bus per lane and set, zero when the lane does not use it; write sources are exclusive in time (sweep, the scan's clear, the ingest write-back)
+      // one address / data bus per lane and set, zero when the lane does not use it
       assign ra  = (scan_hit && lsel[k]) ? scan_grp_i : (l_r ? idx_of(st_a_q[k]) : '0);
       assign wa  = sweep_q ? sweep_cnt_q : (clr_w ? clr_grp_q : (l_w ? idx_of(s3_a_q[k]) : '0));
       assign wd  = l_w ? s3_d_q[k] : '0;
@@ -231,8 +216,7 @@ module count_mem #(
     end
   end
 
-  // LOCAL_QUERY_BUSY (the large chip): one copy of scan_set_q per lane drives that lane's read-data select, instead of one flop fanning out to every lane's banks (timing).
-  // Lane k's copy loads only when the scan reads lane k (lsel[k], which becomes lv_q[k]); its select is used only under lv_q[k], where it equals scan_set_q (asserted)
+  // LOCAL_QUERY_BUSY (the large chip)
   if (LOCAL_QUERY_BUSY) begin : g_ssl
     for (genvar k = 0; k < NL; k++) begin : g_l
       logic s_q;
@@ -249,12 +233,42 @@ module count_mem #(
     assign ssl = {NL{scan_set_q}};
   end
 
-  // ------------------------------------------------------------------ scan data: the count of an address is the sum of its lane counters
+  // scan data: the count of an address is the sum of its lane counters
   logic [W_COUNT+1:0] gsum[NB];
+  localparam int WS = W_COUNT + 2;
+  // FAST_SCAN_ADD
+  function automatic logic [WS-1:0] ks_add(input logic [WS-1:0] a, input logic [WS-1:0] b);
+    logic [WS-1:0] p0, gg, pp, gn, pn;
+    p0 = a ^ b;
+    gg = a & b;
+    pp = p0;
+    for (int d = 1; d < WS; d = d * 2) begin
+      gn = gg;
+      pn = pp;
+      for (int i = d; i < WS; i++) begin
+        gn[i] = gg[i] | (pp[i] & gg[i-d]);
+        pn[i] = pp[i] & pp[i-d];
+      end
+      gg = gn;
+      pp = pn;
+    end
+    ks_add = p0 ^ {gg[WS-2:0], 1'b0};
+  endfunction
   always_comb begin
     for (int b = 0; b < NB; b++) begin
-      gsum[b] = '0;
-      for (int k = 0; k < NL; k++) gsum[b] = gsum[b] + (W_COUNT + 2)'((scan_act_q && lv_q[k]) ? rdata[ssl[k]][k][b] : '0);
+      if (FAST_SCAN_ADD != 0) begin : b_fast
+        logic [WS-1:0] cs_s, cs_c, op;
+        cs_s = '0;
+        cs_c = '0;
+        for (int k = 0; k < NL; k++) begin
+          op   = WS'((scan_act_q && lv_q[k]) ? rdata[ssl[k]][k][b] : '0);
+          {cs_c, cs_s} = {((cs_s & cs_c) | (cs_s & op) | (cs_c & op)) << 1, cs_s ^ cs_c ^ op};
+        end
+        gsum[b] = ks_add(cs_s, cs_c);
+      end else begin : b_ripple
+        gsum[b] = '0;
+        for (int k = 0; k < NL; k++) gsum[b] = gsum[b] + WS'((scan_act_q && lv_q[k]) ? rdata[ssl[k]][k][b] : '0);
+      end
       q_o[b*W_COUNT+:W_COUNT] = gsum[b][W_COUNT-1:0];
     end
   end
@@ -263,7 +277,7 @@ module count_mem #(
   logic unused_ok;
   assign unused_ok = &{1'b0, wipe_i, chk_i, chk_expected_i};
 
-  // ------------------------------------------------------------------ assertions (simulation only; never disabled)
+  // assertions
   logic fail_q;
   assign assert_fail_o = fail_q;
 `ifndef SYNTHESIS

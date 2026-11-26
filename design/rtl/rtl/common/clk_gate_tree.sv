@@ -1,11 +1,4 @@
-// clk_gate_tree.sv - hierarchical clock gating for an array of N independently written words (counters, table rows).
-//
-// WHY A TREE. A clock gate costs energy every cycle whether it is enabled or not: its own clock pin toggles (about the energy of one flip-flop clock edge). N flat gates therefore cost
-// N gate-clockings per cycle although at most one word is written per cycle (measured: 512 flat gates = 161 uW for count_mem alone). In a tree each gate's clock is its PARENT's gated
-// clock, so a gate toggles only in cycles in which its parent is enabled: per write, about LEVELS x radix gate-clockings instead of N.
-//
-// Level k has ceil(N / 2^shift_k) gates; gate g of level k is enabled when  clr_i | (we_i & (addr_i >> shift_k) == g)  and takes the gated clock of gate (g >> (shift_(k-1) - shift_k))
-// of level k-1 (level 0: clk_i). The last level (shift 0) has one gate per word: gclk_o[a] is the clock of word a. clr_i enables every gate (reset / bulk clear).
+// clk_gate_tree.sv - hierarchical clock gating for an array of independently written words.
 module clk_gate_tree #(
     parameter int N      = 512,
     parameter int LEVELS = 3

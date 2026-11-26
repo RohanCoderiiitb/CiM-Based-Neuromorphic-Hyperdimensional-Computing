@@ -1,18 +1,4 @@
-// hdc_query.sv - Phase 2: the HDC query stage. Consumes the 20-bit spike vector of one timestep (valid strobe + timestep index), keeps N prefix scores, and presents the leader,
-// the second-largest score and the leader's index once per timestep.
-//
-//   cycle 0  spike_valid_i      spike vector captured (s_q, t_q)
-//   cycle 1  v1_q               array read: row enables = the spikes (hdc_class_array), registered
-//   cycle 2  arr_valid          agree_i from the datapath of the chosen mapping; score_i += agree_i (registered)
-//   cycle 3  v3_q               top-2 tournaments over each half of the N scores (registered)
-//   cycle 4  v35_q              the final merge of the two halves (registered)
-//   cycle 5  dec_valid_o        top1_idx_o / top1_o / top2_o valid (one cycle); the exit controller compares the margin here
-// busy_o is high from cycle 0 to cycle 5 inclusive: the integration holds the SNN's event intake for exactly that long, so timestep t's spikes are consumed (and the exit
-// decision taken) before any event of timestep t+1 is accepted.
-//
-// Mapping (FACTORIZED): 0 = unfactorized 2000 x N class memory + XNOR-popcount; 1 = R=1 factorized (20 x N stationary array + T x N sign table + N bias registers) + AND-popcount.
-// Class image: cm_we_i / cm_sel_i / cm_addr_i / cm_data_i (see hdc_pkg). Simulation-only checks (ifndef SYNTHESIS): agree in range, and the unipolar identity of README Phase 2:
-// argmax_i [ 2 S.C_i - ||C_i||_1 ] (prefix) == argmax of the XNOR score at EVERY timestep, plus the exact offset relation score_i = uni_i + sum_t (20 - |S_t|).
+// hdc_query.sv - HDC query stage: scores each timestep's spike vector against every class.
 import hdc_pkg::*;
 
 module hdc_query #(
@@ -20,12 +6,12 @@ module hdc_query #(
     parameter bit FACTORIZED = FACTORIZED_DEFAULT,
     parameter bit CHECK_UNIPOLAR = CHECK_UNIPOLAR_DEFAULT,
     parameter bit INSTRUMENT_EN = 1'b1,
-    parameter bit SIGN_SRAM = 1'b1,  // the sign table is an SRAM macro (sign_sram) instead of 1,000 gated flip-flops
-    parameter bit CLOCK_GATING = 1'b1  // the factorized mapping's static tables (sign table, bias registers) are written through clock gates, not enabled flip-flops
+    parameter bit SIGN_SRAM = 1'b1,  // the sign table is an SRAM macro (sign_sram)
+    parameter bit CLOCK_GATING = 1'b1  // gate the factorized mapping's static tables
 ) (
     input  logic                       clk_i,
     input  logic                       rst_n_i,
-    input  logic                       clr_i,         // sample start: scores to zero
+    input  logic                       clr_i,  // sample start
     // class image
     input  logic                       cm_we_i,
     input  logic [      W_CM_SEL-1:0]  cm_sel_i,
@@ -43,15 +29,15 @@ module hdc_query #(
     output logic [      W_SCORE-1:0]   top1_o,
     output logic [      W_SCORE-1:0]   top2_o,
     // instrumentation (valid with dec_valid_o)
-    output logic [W_AGREE-1:0]        rows_gated_o,  // spike-gated row enables of this timestep = |S|
-    output logic [               31:0] reads_o,       // array reads since clr_i
+    output logic [W_AGREE-1:0]        rows_gated_o,  // spike-gated row enables of this timestep
+    output logic [               31:0] reads_o,  // array reads since clr_i
     output logic                       assert_fail_o
 );
   localparam int NTS = N_TIMESTEPS;
   logic [N_SPK-1:0] s_q;
   logic [W_TADDR-1:0] t_q;
   logic v1_q, v3_q, v35_q, v4_q;
-  logic acc_v;  // accumulate strobe: arr_valid, or one cycle later with AGREE_PIPE  // stage valids; stage 2 is arr_valid (the array's registered read-valid)
+  logic acc_v;  // accumulate strobe
   logic [N_CLASSES*W_SCORE-1:0] score_q;
   logic [W_SCORE-1:0] top1_q, top2_q;
   logic [W_CLASS-1:0] idx_q;
@@ -64,33 +50,98 @@ module hdc_query #(
       .count_o(spop)
   );
 
-  // ------------------------------------------------------------------ class array (analog block: behavioural model / blackbox)
+  // class array
   logic arr_valid_raw, arr_valid, clr_q;
   logic [N_CLASSES*W_AGREE-1:0] arr_q;
   logic [N_CLASSES*N_SPK-1:0] arr_slice;
+  localparam bit PK = (CLASS_PACKED != 0);
+  logic             rd_strobe;  // an array read this cycle
+  logic [N_SPK-1:0] rd_rows;  // its row enables
+  logic             last_rd_q;  // the array result of this cycle is the timestep's last read
+  logic             iss_q;  // PK: reads being issued
+  logic [N_SPK-1:0] rem_q, sel, rem_next;
+  logic [N_CLASSES*W_AGREE-1:0] qacc_q, q_tot;
+  if (PK) begin : g_pk
+    // the lowest S_CLASS set bits of the remaining spike rows
+    localparam int WC = $clog2(S_CLASS + 2);
+    localparam int NLV = $clog2(N_SPK);
+    localparam logic [WC-1:0] CSAT = WC'(S_CLASS + 1);
+    logic [WC-1:0] pfx[NLV+1][N_SPK];
+    always_comb begin
+      for (int j = 0; j < N_SPK; j++) pfx[0][j] = WC'(rem_q[j]);
+      for (int l = 0; l < NLV; l++) begin
+        for (int j = 0; j < N_SPK; j++) begin
+          if (j >= (1 << l)) begin : b_sat
+            logic [WC:0] s2;  // one bit wider
+            s2 = {1'b0, pfx[l][j]} + {1'b0, pfx[l][j-(1<<l)]};
+            pfx[l+1][j] = (s2 > {1'b0, CSAT}) ? CSAT : s2[WC-1:0];
+          end else pfx[l+1][j] = pfx[l][j];
+        end
+      end
+      for (int j = 0; j < N_SPK; j++) sel[j] = rem_q[j] && (pfx[NLV][j] <= WC'(S_CLASS));
+    end
+    assign rem_next  = rem_q & ~sel;
+    assign rd_strobe = iss_q;
+    assign rd_rows   = sel;
+    always_ff @(posedge clk_i) begin
+      if (!rst_n_i || clr_i) begin
+        iss_q     <= 1'b0;
+        rem_q     <= '0;
+        last_rd_q <= 1'b0;
+        qacc_q    <= '0;
+      end else begin
+        if (spike_valid_i) begin
+          iss_q <= 1'b1;  // at least one read (an empty one when no neuron spiked)
+          rem_q <= spike_i;
+        end else if (iss_q) begin
+          rem_q <= rem_next;
+          if (rem_next == '0) iss_q <= 1'b0;
+        end
+        last_rd_q <= iss_q && (rem_next == '0);
+        if (arr_valid_raw) begin
+          for (int i = 0; i < N_CLASSES; i++) qacc_q[i*W_AGREE+:W_AGREE] <= last_rd_q ? '0 : qacc_q[i*W_AGREE+:W_AGREE] + arr_q[i*W_AGREE+:W_AGREE];
+        end
+      end
+    end
+    for (genvar i = 0; i < N_CLASSES; i++) begin : g_qt
+      assign q_tot[i*W_AGREE+:W_AGREE] = qacc_q[i*W_AGREE+:W_AGREE] + arr_q[i*W_AGREE+:W_AGREE];
+    end
+  end else begin : g_single
+    assign rd_strobe = v1_q;
+    assign rd_rows   = s_q;
+    assign q_tot     = arr_q;
+    assign sel       = '0;
+    assign rem_next  = '0;
+    always_ff @(posedge clk_i) begin
+      iss_q     <= 1'b0;
+      rem_q     <= '0;
+      qacc_q    <= '0;
+      last_rd_q <= 1'b1;
+    end
+  end
   hdc_class_array #(
       .N_CLASSES (N_CLASSES),
-      .FACTORIZED(FACTORIZED)
+      .FACTORIZED(FACTORIZED),
+      .PACKED    (PK)
   ) u_array (
       .clk_i     (clk_i),
       .rst_n_i   (rst_n_i),
       .cm_we_i   (cm_we_i && cm_sel_i == W_CM_SEL'(CM_SEL_ARRAY)),
       .cm_addr_i (FACTORIZED ? 7'd0 : cm_addr_i),
       .cm_data_i (cm_data_i),
-      .rd_valid_i(v1_q),
+      .rd_valid_i(rd_strobe),
       .rd_addr_i (t_q),
-      .rd_rows_i (s_q),
+      .rd_rows_i (rd_rows),
       .rd_valid_o(arr_valid_raw),
       .q_o       (arr_q),
       .slice_o   (arr_slice)
   );
 
-  // clr_i can arrive while a read is still in the array's registered valid (an abort in the middle of a timestep): that read belongs to the dropped sample and must not update the
-  // freshly cleared scores one cycle later
+  // clr_i can arrive while a read is still in the array's registered valid (an abort in the middle of a timestep)
   always_ff @(posedge clk_i) clr_q <= rst_n_i && clr_i;
-  assign arr_valid = arr_valid_raw && !clr_q;
+  assign arr_valid = arr_valid_raw && !clr_q && (!PK || last_rd_q);
 
-  // ------------------------------------------------------------------ digital side tables of the factorized mapping: sign table (T x N) and bias registers (N x 5)
+  // digital side tables of the factorized mapping
   logic [N_CLASSES-1:0] sign_row;
   logic [N_CLASSES*W_AGREE-1:0] bias_flat;
   if (FACTORIZED) begin : g_fact_tables
@@ -120,7 +171,7 @@ module hdc_query #(
         assign sign_q[t] = '0;
       end
     end else if (CLOCK_GATING) begin : g_gated
-      // static tables, written once per power-up: one clock gate per row would still toggle 100 gates every cycle, so the rows hang off a two-level tree
+      // static tables, written once per power-up
       logic [NTS-1:0] row_clk;
       logic bias_clk;
       clk_gate_tree #(
@@ -134,7 +185,7 @@ module hdc_query #(
           .gclk_o(row_clk)
       );
       for (genvar t = 0; t < NTS; t++) begin : g_row
-        logic [N_CLASSES-1:0] q;  // one register per row: each has its own clock
+        logic [N_CLASSES-1:0] q;  // one register per row
         always_ff @(posedge row_clk[t]) q <= cm_data_i[N_CLASSES-1:0];
         assign sign_q[t] = q;
       end
@@ -156,6 +207,21 @@ module hdc_query #(
       assign sign_row = sign_q[t_q];
     end
     assign bias_flat = bias_q;
+  end else if (PK) begin : g_unf_bias
+    // the per-timestep bias table of the unfactorized store read in memory
+    logic bias_we;
+    assign bias_we = cm_we_i && cm_sel_i == W_CM_SEL'(CM_SEL_BIAS);
+    bias_sram #(
+        .W(N_CLASSES * W_AGREE)
+    ) u_bias (
+        .clk_i(clk_i),
+        .we_i (bias_we),
+        .re_i (v1_q),
+        .a_i  (bias_we ? cm_addr_i : t_q),
+        .d_i  (cm_data_i[N_CLASSES*W_AGREE-1:0]),
+        .q_o  (bias_flat)
+    );
+    assign sign_row = '0;
   end else begin : g_no_tables
     assign sign_row  = '0;
     assign bias_flat = '0;
@@ -165,18 +231,19 @@ module hdc_query #(
   logic [N_CLASSES*W_AGREE-1:0] agree;
   hdc_score #(
       .N_CLASSES (N_CLASSES),
-      .FACTORIZED(FACTORIZED)
+      .FACTORIZED(FACTORIZED),
+      .PACKED    (PK)
   ) u_score (
       .s_i    (s_q),
       .spop_i (spop),
-      .q_i    (arr_q),
+      .q_i    (q_tot),
       .slice_i(arr_slice),
       .sign_i (sign_row),
       .bias_i (bias_flat),
       .agree_o(agree)
   );
 
-  // AGREE_PIPE: the agree counts are registered (va_q) and accumulated one cycle later; the spike vector and timestep stay held (busy), so every result is unchanged
+  // AGREE_PIPE: the agree counts are registered (va_q) and accumulated one cycle later
   logic [N_CLASSES*W_AGREE-1:0] agree_acc;
   logic va_q;
   if (AGREE_PIPE) begin : g_agree_pipe
@@ -194,10 +261,7 @@ module hdc_query #(
     assign agree_acc = agree;
   end
 
-  // ------------------------------------------------------------------ top-2 tournament over the registered scores
-  // two cycles (timing): the tournaments over the lower and the upper half of the classes are registered, the merge of the two winners follows (top2_tree's merge rule; ties keep the lower index)
-  // TOP2_QUARTERS: four quarter tournaments are registered instead, and the second cycle merges them pairwise (q0,q1) (q2,q3) and then the two halves; the merge is associative
-  // with the lower index kept on ties, so the result is identical
+  // top-2 tournament over the registered scores
   localparam int NH = N_CLASSES / 2;
   logic [W_SCORE-1:0] h_lv1, h_lv2, h_rv1, h_rv2, lv1_q, lv2_q, rv1_q, rv2_q;
   logic [W_CLASS-1:0] h_li, h_ri, li_q, ri_q;
@@ -275,7 +339,7 @@ end
   if (INSTRUMENT_EN) begin : g_instr
     always_ff @(posedge clk_i) begin
       if (!rst_n_i || clr_i) reads_q <= '0;
-      else if (v1_q) reads_q <= reads_q + 32'd1;
+      else if (rd_strobe) reads_q <= reads_q + 32'd1;
     end
   end else begin : g_no_instr
     assign reads_q = '0;
@@ -313,7 +377,7 @@ end
     end
   end
 
-  assign busy_o      = spike_valid_i | v1_q | arr_valid | va_q | v3_q | v35_q | v4_q;
+  assign busy_o      = spike_valid_i | v1_q | iss_q | arr_valid_raw | arr_valid | va_q | v3_q | v35_q | v4_q;
   assign dec_valid_o = v4_q;
   assign dec_tstep_o = t_q;
   assign scores_o    = score_q;
@@ -327,9 +391,9 @@ end
   assign unused_ok = &{1'b0, cm_addr_i[0]};
 
 `ifndef SYNTHESIS
-  // ------------------------------------------------------------------ simulation-only checks (never present in synthesis, never disabled in a run)
+  // simulation-only checks (never present in synthesis, never disabled in a run)
   logic fail_q;
-  logic [N_CLASSES*N_SPK-1:0] sh_main[128];  // shadow of the class image (the array is a blackbox in synthesis)
+  logic [N_CLASSES*N_SPK-1:0] sh_main[128];  // shadow of the class image
   logic [N_CLASSES-1:0] sh_sign[NTS];
   always_ff @(posedge clk_i) begin
     if (cm_we_i && cm_sel_i == W_CM_SEL'(CM_SEL_ARRAY)) sh_main[FACTORIZED ? 7'd0 : cm_addr_i] <= cm_data_i;
@@ -343,7 +407,7 @@ end
     return n;
   endfunction
 
-  // the unipolar form of README Phase 2: per class and timestep  2 S.C_i,t - ||C_i,t||_1 ; C_i,t from the SHADOW image (XNOR(a, b) when factorized)
+  // the unipolar form of README Phase 2
   int uni_add[N_CLASSES];
   always_comb begin
     for (int i = 0; i < N_CLASSES; i++) begin
@@ -384,7 +448,7 @@ end
       end
       if (CHECK_UNIPOLAR) off_q <= off_q + N_SPK - int'(spop);
     end
-    // argmax of the unipolar prefix must equal the XNOR leader, and score_i == uni_i + offset EXACTLY, at every timestep
+    // argmax of the unipolar prefix must equal the XNOR leader, and score_i == uni_i + offset EXACTLY
     if (v4_q && CHECK_UNIPOLAR) begin
       if (uni_arg != int'(idx_q)) begin
         $display("[ASSERT FAIL] %m: unipolar argmax %0d != XNOR argmax %0d at timestep %0d", uni_arg, idx_q, t_q);
@@ -397,7 +461,7 @@ end
         end
       end
     end
-    if (spike_valid_i && (v1_q | arr_valid | va_q | v3_q | v4_q)) begin
+    if (spike_valid_i && (v1_q | iss_q | arr_valid_raw | arr_valid | va_q | v3_q | v4_q)) begin
       $display("[ASSERT FAIL] %m: a spike vector arrived while the previous timestep was still being scored (the integration must hold the SNN)");
       fail_q <= 1'b1;
     end

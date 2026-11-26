@@ -1,0 +1,65 @@
+{
+ "mapping": {
+  "rows_used": 480,
+  "rows": 512,
+  "ts_per_block": 12,
+  "blocks": 9,
+  "cols_logical": 216,
+  "cols_sensed": 24,
+  "channels": 24,
+  "s_rows": 5
+ },
+ "population": {
+  "reads": 594.6736666666666,
+  "mean_active": 4.664435844645327,
+  "n_cmp": 2.8659141344188215,
+  "hist": [
+   0.0,
+   19.885,
+   19.897833333333335,
+   20.0695,
+   20.17866666666667,
+   514.6426666666666
+  ],
+  "reads_per_timestep": 5.9467366666666654
+ },
+ "pJ_per_read": {
+  "sense": 14.91078842920321,
+  "array": 6.3983199319719954,
+  "wordline": 8.720299661670854,
+  "comparators": 2.4816523672759465,
+  "total": 32.511060390122005
+ },
+ "class_uJ_per_inference": 0.019333471489415277,
+ "T_ns": [
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0
+ ],
+ "dac_bits": [
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6
+ ],
+ "area": {
+  "neurosim_array_mm2": 0.035491406,
+  "neurosim_other_mm2": 0.022811176,
+  "front_end_mm2": 0.03625229,
+  "decap_mm2": 0.051840548756297615,
+  "macro_mm2": 0.17567450490755715,
+  "shared_column_parts_mm2": 0.00864,
+  "macro_shared_mm2": 0.0803310984
+ },
+ "neurosim_leakage_uW_not_used": 164.4171,
+ "neurosim_raw": "rows 512 phys_cols 432 g 5 F_nm 45.0 cell_w_F 19.8 cell_h_F 4.0\narea_total_um2 66481.561\nheight_um 153.058 width_um 434.354\narea_array_um2 35491.406\narea_ADC_um2 2768.330 area_accum_um2 2572.647 area_other_um2 22811.176\narea_modules_um2 wlDecoder 0.0 wlSwitchMatrix 0.0 wlNewSwitchMatrix 4538.7 slSwitchMatrix 2583.9 mux 15527.5 muxDecoder 161.1 precharger 0.0 multilevelSenseAmp 773.5 multilevelSAEncoder 1994.9 sarADC 0.0 adder 1116.9 dff 1455.7 shiftAddInput 0.0 shiftAddWeight 0.0\nread_latency_ns 1836000000000.0000 (ADC 1836000000000.0000 accum 0.0000 other 0.0000)\nread_energy_pJ 4612.2847 (array 17.5653 ADC 3251.5342 accum 1330.6785 other 30.0720)\nleakage_uW 164.4171\ncap_row_fF 77.02 cap_col_fF 89.21 res_row_ohm 838.9 res_col_ohm 200.8\n"
+}

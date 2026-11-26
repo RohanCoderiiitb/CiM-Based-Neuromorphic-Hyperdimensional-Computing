@@ -1,5 +1,4 @@
-// popcount.sv - balanced-tree population count of an N-bit vector (recursive halving).
-// Used for the 512-bit active-row count `a` (block G) and the activity instrumentation.
+// popcount.sv - balanced-tree population count.
 module popcount #(
     parameter int N = 512,
     parameter int W = $clog2(N + 1)

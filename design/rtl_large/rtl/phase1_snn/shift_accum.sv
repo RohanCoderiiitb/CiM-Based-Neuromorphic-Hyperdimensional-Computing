@@ -1,17 +1,10 @@
-// shift_accum.sv - block G. Turns crossbar match counts into the contribution of ONE read to the MVM output X (optimisation item 4). The X registers are gone: the neurons (if_neuron_array) add
-// each contribution straight into their membrane potential (V + X is formed by accumulation, the same integer), so this block holds only the issue-tag pipeline and the adder trees.
-// (Earlier text:)
-//   Every read returns, for each neuron j and weight bit-plane k, the match count m[j][k] (0..g) of ONE count bit-plane b over ONE group of rows. Its contribution to X[j] is
-//        sum_k sigma(k) * 2^k * m[j][k]  * 2^b          sigma(k) = +1 for k = 0..6 and -1 for k = 7 (the int8 SIGN plane: its contribution is NEGATIVE; tests check -128, -1, 0, +1, +127)
-//   evaluated as a tree: the 8 columns of a neuron are combined first (constant shifts only, an 8-operand adder of W_M-bit values), the result is shifted ONCE by b, and added to X[j].
-//   (The earlier structure shifted every one of the 160 partial counts by the variable b into 29 bits and kept 1,600 partial-count flip-flops; this one has 20 trees, 20 shifters and the 20 X registers.)
-//   X is the same integer sum, so it is bit-identical; it wraps modulo 2^W_X in the middle and is exact at the end (the final value fits W_X by construction).
-// The issue-side tag (the plane b) is delayed MACRO_LAT cycles to line up with the result. X is cleared by clr_i (start of an MVM) and changes only on a valid result.
+// shift_accum.sv - turns crossbar match counts into each read's signed contribution to the neurons.
 import cim_neurohdc_pkg::N_NEURONS;
 import cim_neurohdc_pkg::N_PARALLEL_COLS_DEFAULT;
 import cim_neurohdc_pkg::N_WCOLS;
 import cim_neurohdc_pkg::ROWS_PER_GROUP_DEFAULT;
 import cim_neurohdc_pkg::SIGN_PLANE;
+import cim_neurohdc_pkg::SA_PIPE;
 import cim_neurohdc_pkg::S_ROWS;
 import cim_neurohdc_pkg::W_BIT_IDX;
 import cim_neurohdc_pkg::W_WEIGHT;
@@ -29,17 +22,17 @@ module shift_accum #(
     input  logic                         iss_valid_i,
     input  logic [      W_BIT_IDX-1:0]   iss_b_i,
     input  logic [   W_PASS-1:0]         iss_pass_i,
-    input  logic [S_ROWS-1:0]            iss_bits_i,     // the row slots driven (assertions only)
+    input  logic [S_ROWS-1:0]            iss_bits_i,  // the row slots driven (assertions only)
     // result side (cim_macro)
     input  logic                         m_valid_i,
     input  logic [N_PARALLEL_COLS*W_M-1:0] m_i,
     // outputs
-    output logic                         d_valid_o,      // d_o holds the contribution of a read
-    output logic [   W_PASS-1:0]         d_pass_o,       // pass of that read: lane l works on neuron pass*PN + l
-    output logic [(N_PARALLEL_COLS/W_WEIGHT)*W_V-1:0] d_o, // signed contribution to X[pass*PN + l] (weighted over the weight bit-planes, shifted by the count bit-plane), flattened
+    output logic                         d_valid_o,  // d_o holds the contribution of a read
+    output logic [   W_PASS-1:0]         d_pass_o,  // pass of that read
+    output logic [(N_PARALLEL_COLS/W_WEIGHT)*W_V-1:0] d_o,  // signed contribution to X[pass*PN + l]
     output logic                         assert_fail_o
 );
-  localparam int PN = N_PARALLEL_COLS / W_WEIGHT;  // neurons per pass: one lane each (neuron-major columns: a pass senses all 8 weight bit-planes of PN neurons)
+  localparam int PN = N_PARALLEL_COLS / W_WEIGHT;  // neurons per pass
   localparam int W_INNER = W_M + W_WEIGHT;  // sum_k +-2^k m lies in [-128 g, 127 g]
 
   logic                 t_valid_q;
@@ -63,10 +56,7 @@ module shift_accum #(
     end
   end
 
-  // The result holds PL weight bit-planes per neuron (columns j*PL + q = plane pass*PL + q). Their weighted sum is formed first (constant shifts), then shifted once by b + pass*PL and added to X[j].
-  // Plane 7, the int8 sign plane, is the top plane of the LAST pass and counts negatively.
-  // (A variant that summed the passes of a read into a 11-bit Y and committed X += Y << b once per read, with operand isolation, was built and measured: it added 220 flip-flops and
-  // did not lower the layout power of the scan phase - the switching is in the number of neuron datapaths, not in how often the wide adder fires. Reverted.)
+  // The result holds PL weight bit-planes per neuron (columns j*PL + q = plane pass*PL + q)
   logic signed [W_INNER-1:0] inner[PN];
   logic signed [W_V-1:0] d[PN];
   always_comb begin
@@ -79,13 +69,33 @@ module shift_accum #(
       d[l] = W_V'(inner[l]) <<< int'(t_b_q);  // W_V'() of a signed value sign-extends
     end
   end
-  assign d_valid_o = m_valid_i;
-  assign d_pass_o  = t_pass_q;
-  for (genvar l = 0; l < PN; l++) begin : g_d
-    assign d_o[l*W_V+:W_V] = d[l];
+  if (SA_PIPE != 0) begin : g_pipe
+    // SA_PIPE (the large chip)
+    logic              dv_q;
+    logic [W_PASS-1:0] dp_q;
+    logic [W_V-1:0]    dd_q[PN];
+    always_ff @(posedge clk_i) begin
+      if (!rst_n_i) dv_q <= 1'b0;
+      else dv_q <= m_valid_i;
+      if (m_valid_i) begin
+        dp_q <= t_pass_q;
+        for (int l = 0; l < PN; l++) dd_q[l] <= d[l];
+      end
+    end
+    assign d_valid_o = dv_q;
+    assign d_pass_o  = dp_q;
+    for (genvar l = 0; l < PN; l++) begin : g_d
+      assign d_o[l*W_V+:W_V] = dd_q[l];
+    end
+  end else begin : g_direct
+    assign d_valid_o = m_valid_i;
+    assign d_pass_o  = t_pass_q;
+    for (genvar l = 0; l < PN; l++) begin : g_d
+      assign d_o[l*W_V+:W_V] = d[l];
+    end
   end
 
-  // ---------------------------------------------------------------- assertions (simulation only; never disabled)
+  // assertions
   logic fail_q;
   assign assert_fail_o = fail_q;
 `ifndef SYNTHESIS
