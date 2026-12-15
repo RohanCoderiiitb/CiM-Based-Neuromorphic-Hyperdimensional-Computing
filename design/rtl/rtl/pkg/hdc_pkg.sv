@@ -32,7 +32,7 @@ package hdc_pkg;
 
   // pipeline [D]
   localparam int TOP2_QUARTERS = 0;  // 1 = large chip: four-quarter first top-2 stage (timing)
-  localparam int AGREE_PIPE = 0;  // 1 = large chip: agree counts registered before the accumulate
+  localparam int AGREE_PIPE = 1;  // 1 (both chips): agree counts registered before the accumulate
   localparam int CM_PIPE = 0;  // 1 = large chip: class-image write port registered once
   localparam int QUERY_STAGES = 4;
   // [D] 1 (both chips)

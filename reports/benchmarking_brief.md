@@ -48,8 +48,8 @@ Our rows are filled in. Add one row per paper as it is verified; the energy and 
 
 | Work | Node / device | Silicon or sim | Dataset | Accuracy | Energy per inference (µJ, 45 nm) | Latency | Throughput (inferences/s) | Area (mm², 45 nm) | In memory |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ours, small chip | 45 nm / 2T2R ReRAM | layout + sim | DVS-Gesture | 80.42 % | 2.97 | 1.38 ms | 724 | 0.385 | SNN MAC, HDC class comparison |
-| Ours, small chip | 45 nm / 2T2R ReRAM | layout + sim | N-MNIST | 95.00 % | 0.193 | 73.1 µs | 13,681 | 0.385 | SNN MAC, HDC class comparison |
+| Ours, small chip | 45 nm / 2T2R ReRAM | layout + sim | DVS-Gesture | 82.36 % | 2.92 | 1.38 ms | 723 | 0.386 | SNN MAC, HDC class comparison |
+| Ours, small chip | 45 nm / 2T2R ReRAM | layout + sim | N-MNIST | 95.00 % | 0.191 | 74.1 µs | 13,496 | 0.386 | SNN MAC, HDC class comparison |
 | Ours, large chip | 45 nm / 2T2R ReRAM | layout + sim | ASL-DVS | 88.02 % | 0.849 | 164.9 µs | 6,064 | 0.904 | SNN MAC, HDC class comparison |
 | | | | | | | | | | |
 | | | | | | | | | | |

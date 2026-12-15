@@ -40,4 +40,4 @@ Why this application fits the chip:
   - Spikes and counter bit-planes are on/off. They switch crossbar rows directly, with no DAC.
   - HDC class patterns are binary. They are read with the same on/off rows and the same small sense levels (0 to 5).
   - So one type of analog read serves both stages. A MAC-heavy classifier would need wider ADCs or a separate digital datapath.
-- **The result** is a small chip (0.385 mm² and 0.904 mm²) with 20 to 40 neurons. Its accuracy is close to digital designs that use hundreds to thousands of neurons.
+- **The result** is a small chip (0.386 mm² and 0.904 mm²) with 20 to 40 neurons. Its accuracy is close to digital designs that use hundreds to thousands of neurons.

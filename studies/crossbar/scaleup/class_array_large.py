@@ -35,13 +35,29 @@ N_BLOCKS = ceil(T / TS_PER_BLOCK)
 COLS_TOTAL = N_CLS * N_BLOCKS          # 216 logical columns
 COLS_SENSED = N_CLS                    # one block per read
 N_CH = N_CLS                           # one channel per sensed column: one pass
+SPK_FILE = "unf_seed%d.npz"
+OUT_NAME = "class_array_large.json"
+
+
+def set_chip(chip: str, dataset: str) -> None:
+    """--chip small: the small chip's full class store (10 classes x 100 timesteps x 20 neurons = 20,000 bits): row = 20 * (t mod 25) + j (500 of 512 rows),
+    4 column blocks of 10 class columns (40 logical columns), 10 channels; the read population from the unfactorized models' rasters of `dataset`."""
+    global VEC, N_CLS, N_SPK, TS_PER_BLOCK, N_BLOCKS, COLS_TOTAL, COLS_SENSED, N_CH, SPK_FILE, OUT_NAME
+    if chip == "large":
+        return
+    VEC = REPO / "design" / "reference_model" / "tb" / "vectors" / dataset
+    N_CLS, N_SPK, TS_PER_BLOCK = 10, 20, 25
+    N_BLOCKS = ceil(T / TS_PER_BLOCK)
+    COLS_TOTAL, COLS_SENSED, N_CH = N_CLS * N_BLOCKS, N_CLS, N_CLS
+    SPK_FILE = "seed%d.npz"
+    OUT_NAME = f"class_array_small_{dataset}.json"
 
 
 def population(s_rows: int, seeds=(0, 1, 2)) -> dict:
     hist = np.zeros(s_rows + 1)
     n = 0
     for s in seeds:
-        S_ = np.load(VEC / f"unf_seed{s}.npz")["spikes"].astype(np.int64)            # [rows, T, 40]
+        S_ = np.load(VEC / (SPK_FILE % s))["spikes"].astype(np.int64)            # [rows, T, N_SPK]
         k = S_.sum(axis=2).ravel()
         for a in range(1, N_SPK + 1):
             c = int((k == a).sum())
@@ -75,7 +91,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rows", type=int, default=5)
     ap.add_argument("--tcap", type=float, default=1.0)
+    ap.add_argument("--chip", choices=["large", "small"], default="large")
+    ap.add_argument("--dataset", default="dvsgesture", help="--chip small: dvsgesture (seeds 0-2) or nmnist (seed 0)")
     a = ap.parse_args()
+    set_chip(a.chip, a.dataset)
     sw = json.loads((RP.MACRO / "operating_point_sweep.json").read_text())["points"]
     sw.update(json.loads((RP.MACRO / "operating_point_sweep_fine.json").read_text())["points"])
     ns_sweep = json.loads((R.SYNTH / "results" / "neurosim_sweep.json").read_text())
@@ -84,7 +103,7 @@ def main() -> None:
     opt = EO.compute(EO.READS)
     f = [p["variance_relaxation"] for p in opt["planes"]]
     base = E1.energy(0.5, 1e-9, R.TAIL, 4)
-    pop = population(a.rows)
+    pop = population(a.rows, seeds=(0,) if a.dataset == "nmnist" and a.chip == "small" else (0, 1, 2))
     # energy per read: the per-column and per-channel terms for the 24 sensed columns on 24 channels (n_neur = 3: 8 columns per "neuron" in per_read's bookkeeping);
     # the word line spans all 216 columns (9 blocks): word-line and array energy scaled to the full row length (conservative: unselected blocks conduct too)
     pr = PR.per_read(pt, ref, f, opt["ramp_ratio"], a.tcap, base, pop, a.rows, 64.19035, ns_sweep, key, n_neur=COLS_SENSED // 8, n_ch=N_CH)
@@ -113,7 +132,7 @@ def main() -> None:
                area=dict(neurosim_array_mm2=ns["area_array_um2"] * 1e-6, neurosim_other_mm2=ns["area_other_um2"] * 1e-6, front_end_mm2=fe, decap_mm2=decap, macro_mm2=macro,
                          shared_column_parts_mm2=cols_fe, macro_shared_mm2=macro_shared),
                neurosim_leakage_uW_not_used=ns["leakage_uW"], neurosim_raw=ns["raw"])
-    (RP.MACRO / "class_array_large.json").write_text(json.dumps(out, indent=1, default=float))
+    (RP.MACRO / OUT_NAME).write_text(json.dumps(out, indent=1, default=float))
     print(f"reads/inference {pop['reads']:.1f} ({pop['reads_per_timestep']:.2f}/timestep, mean active {pop['mean_active']:.2f}, n_cmp {pop['n_cmp']:.2f})")
     print(f"pJ/read {e['total']:.2f} (sense {e['sense']:.2f} array {e['array']:.2f} wl {e['wordline']:.2f} cmp {e['comparators']:.2f}) -> {uJ:.4f} uJ/inference")
     print(f"macro {macro:.4f} mm2 = 1.2 x (array {ns['area_array_um2'] * 1e-6:.4f} + other {ns['area_other_um2'] * 1e-6:.4f} + front end {fe:.4f} + decap {decap:.4f})")

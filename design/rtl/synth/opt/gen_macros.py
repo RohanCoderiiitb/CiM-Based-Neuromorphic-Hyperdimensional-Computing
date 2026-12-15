@@ -238,8 +238,9 @@ def main() -> int:
                 w, h = dims(area, asp)
         elif m == "bias_sram":
             # the per-timestep bias table ||C_i,t||_1 (100 x N x W_AGREE) as one CACTI 7 macro of 128 x 144 b (opt/cacti/bias_144b.cfg, same settings as class_960b)
-            bc = cacti_out("bias_144b")
-            assert pkg_int("N_CLASSES_DEFAULT", "hdc_pkg.sv") * (pkg_int("N_NEURONS")).bit_length() == 144, "bias_144b.cfg is the 24 x 6 b table"
+            bw = pkg_int("N_CLASSES_DEFAULT", "hdc_pkg.sv") * (pkg_int("N_NEURONS")).bit_length()      # large chip 24 x 6 b = 144; small chip 10 x 5 b = 50 (CACTI 56 b, byte-rounded)
+            assert bw in (144, 50), f"no CACTI bias table for a {bw}-bit word"
+            bc = cacti_out("bias_144b" if bw == 144 else "bias_56b")
             area = bc["area_um2"]
             TIMING["bias_sram"] = dict(clk_to_q=round(bc["access_ns"] + 0.12, 3), setup=0.2, hold=0.05)
             w, h = dims(area, aspect=1.4)

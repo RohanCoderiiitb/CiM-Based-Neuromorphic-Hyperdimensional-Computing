@@ -28,42 +28,40 @@ Both run at 100 MHz with zero setup and hold violations, and the RTL is bit-exac
 
 | Chip | Dataset | Accuracy | Energy / inference (0.9 V) | Energy / inference (1.1 V) | Latency | Throughput | Area |
 |---|---|---|---|---|---|---|---|
-| Small | DVS-Gesture | 80.42 % | 2.97 µJ | 3.69 µJ | 1.381 ms | 724 inf/s | 0.3851 mm² |
-| Small | N-MNIST | 95.00 % | 0.193 µJ | 0.234 µJ | 73.1 µs | 13,681 inf/s | 0.3851 mm² |
+| Small | DVS-Gesture | 82.36 % | 2.92 µJ | 3.60 µJ | 1.382 ms | 723 inf/s | 0.3860 mm² |
+| Small | N-MNIST | 95.00 % | 0.191 µJ | 0.231 µJ | 74.1 µs | 13,496 inf/s | 0.3860 mm² |
 | Large | ASL-DVS | 88.02 % | 0.849 µJ | 1.031 µJ | 164.9 µs | 6,064 inf/s | 0.9035 mm² |
-
-N-MNIST accuracy is measured with that dataset's unfactorized class image; see [`reports/ppa_results.md`](reports/ppa_results.md) for which build each number comes from.
 
 ### Efficiency
 
 | | DVS-Gesture | N-MNIST | ASL-DVS |
 |---|---|---|---|
-| Inferences per joule (0.9 V) | 0.337 M | 5.19 M | 1.18 M |
-| Average power while classifying | 2.15 mW | 2.64 mW | 5.15 mW |
-| Idle power (0.9 V) | 0.229 mW | 0.229 mW | 0.296 mW |
-| Inferences/s per mm² | 1,880 | 35,525 | 6,712 |
-| Energy-delay product | 4.10 nJ·s | 0.0141 nJ·s | 0.140 nJ·s |
+| Inferences per joule (0.9 V) | 0.343 M | 5.24 M | 1.18 M |
+| Average power while classifying | 2.11 mW | 2.58 mW | 5.15 mW |
+| Idle power (0.9 V) | 0.226 mW | 0.226 mW | 0.296 mW |
+| Inferences/s per mm² | 1,874 | 34,965 | 6,712 |
+| Energy-delay product | 4.03 nJ·s | 0.0141 nJ·s | 0.140 nJ·s |
 
 ### Area, timing and energy breakdown
 
 | | Small chip | Large chip |
 |---|---|---|
-| Die | 489.8 × 786.3 µm = 0.3851 mm² | 666.4 × 1,355.8 µm = 0.9035 mm² |
+| Die | 489.8 × 788.1 µm = 0.3860 mm² | 666.4 × 1,355.8 µm = 0.9035 mm² |
 | Crossbar macro | 0.2217 mm² | 0.4178 mm² |
-| Class array | 0.0010 mm² | 0.0803 mm² |
+| Class array | 0.0167 mm² | 0.0803 mm² |
 | Count SRAMs (24) | 0.0272 mm² | 0.0282 mm² |
 | Standard cells (post-route) | ≈ 0.070 mm² | ≈ 0.168 mm² |
-| Slow corner (0.9 V, 125 °C): setup / hold slack | +0.126 / +0.051 ns | +0.407 / +0.051 ns |
-| Fast corner (1.1 V, 0 °C): setup / hold slack | +4.032 / +0.050 ns | +3.933 / +0.057 ns |
+| Slow corner (0.9 V, 125 °C): setup / hold slack | +0.042 / +0.055 ns | +0.407 / +0.051 ns |
+| Fast corner (1.1 V, 0 °C): setup / hold slack | +4.078 / +0.050 ns | +3.933 / +0.057 ns |
 
 | Energy per inference at 0.9 V (µJ) | DVS-Gesture | N-MNIST | ASL-DVS |
 |---|---|---|---|
 | Crossbar reads | 1.037 | 0.093 | 0.408 |
-| Scan-side digital | 0.758 | 0.073 | 0.350 |
-| Event ingest | 0.854 | 0.009 | 0.022 |
-| Clock and leakage | 0.316 | 0.017 | 0.049 |
-| Class-array reads | 0.0016 | 0.0009 | 0.019 |
-| **Total** | **2.97** | **0.193** | **0.849** |
+| Scan-side digital | 0.742 | 0.072 | 0.350 |
+| Event ingest | 0.824 | 0.009 | 0.022 |
+| Clock and leakage | 0.313 | 0.017 | 0.049 |
+| Class-array reads | 0.0017 | 0.0009 | 0.019 |
+| **Total** | **2.92** | **0.191** | **0.849** |
 
 ## Architecture at a glance
 
@@ -78,7 +76,7 @@ AER events (3 lanes/cycle) -> address generation -> ping-pong event counters (24
 |---|---|---|
 | Classes / neurons | 10 / 20 | 24 / 40 |
 | Crossbar / sense channels | 512 × 160 / 40 | 512 × 320 / 80 |
-| Class store | factorized (base pattern + per-timestep sign) | full patterns + per-timestep bias table |
+| Class store | full patterns + per-timestep bias table | full patterns + per-timestep bias table |
 | Counter width | 11 bits | 12 bits |
 
 The full description is in [`reports/architecture.md`](reports/architecture.md).

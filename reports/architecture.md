@@ -1,6 +1,6 @@
 # CiM-NeuroHDC: Architecture
 
-This is the full description of the final architecture of both chips: small chip, layout `SM3`; large chip, layout `LC27`. The PPA numbers are in [`ppa_results.md`](ppa_results.md), and the RTL, flows and reproduction steps are in [`../IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md). Where two values are given as a / b, they are small chip / large chip.
+This is the full description of the final architecture of both chips: small chip, layout `E12`; large chip, layout `LC27`. The PPA numbers are in [`ppa_results.md`](ppa_results.md), and the RTL, flows and reproduction steps are in [`../IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md). Where two values are given as a / b, they are small chip / large chip.
 
 ## 1. Overview
 
@@ -25,8 +25,8 @@ Event counting, sequencing, the neurons, scoring and control are synthesisable d
 | Shared sense channels | 40 | 80 |
 | Event counter width | 11 bits | 12 bits |
 | AER lanes | 3 | 3 |
-| Class store | factorized (R = 1): 20 × 10 ReRAM array + sign table | full patterns: ReRAM class array (100 timesteps × 40 × 24 bits) + bias table |
-| Die | 0.3851 mm² (489.8 × 786.3 µm) | 0.9035 mm² (666.4 × 1,355.8 µm) |
+| Class store | full patterns: ReRAM class array (100 timesteps × 20 × 10 bits) + bias table | full patterns: ReRAM class array (100 timesteps × 40 × 24 bits) + bias table |
+| Die | 0.3860 mm² (489.8 × 788.1 µm) | 0.9035 mm² (666.4 × 1,355.8 µm) |
 | Clock | 100 MHz | 100 MHz |
 
 One RTL builds both chips. The large chip is generated with package-parameter overrides only (`design/rtl/scripts/make_large_rtl.py` writes `design/rtl_large`). One small chip runs both DVS-Gesture and N-MNIST: the sensor geometry is a runtime configuration register, not a hardware change.
@@ -161,19 +161,13 @@ For each read and each neuron in the pass, the 8 weight-column levels m_k are co
 - A parallel-prefix selector picks the lowest 5 remaining spiking rows each cycle.
 - Each read returns q for every class, and the partial q values of a timestep are summed.
 
-**Class store, small chip (factorized, R = 1).** Each class pattern is a 20-bit base a_i plus one sign bit b_i[t] per timestep: C_{i,t}[j] = XNOR(a_i[j], b_i[t]).
-- The bases sit in a stationary 20 × 10 ReRAM array (1,002 µm²). A read costs 7.7 pJ; an inference needs 203 reads on DVS-Gesture and 120 on N-MNIST.
-- The sign bits sit in a 128 × 10 SRAM (`sign_sram`).
-- The bias |a_i| is held in registers.
-- With b_i[t] = 1, agree = n − |s| − |a_i| + 2q. With b_i[t] = 0, the slice is inverted and agree becomes n minus that value.
-
-Factorization stores 20·N + T·N bits instead of 2,000·N, and needs one class macro instead of 16.
-
-**Class store, large chip (full patterns).** The full slices C_{i,t} are stored, because the factorized form reaches only about 64.5 % validation accuracy on 24 classes.
-- The class array holds 100 words of 40 × 24 bits (0.0803 mm²). It is read at address t with the same packed spiking-row reads.
-- A per-timestep bias table (`bias_sram`, 128 × 144 bits) holds |C_{i,t}| for every class.
+**Class store (both chips): full patterns.** Both chips store the full class slices C_{i,t}, with the same organisation and read:
+- The class array holds 100 words of N × classes bits: 20 × 10 on the small chip (16,713 µm²), 40 × 24 on the large chip (0.0803 mm²). It is read at address t with the packed spiking-row reads.
+- A per-timestep bias table holds |C_{i,t}| for every class: 128 × 56 bits on the small chip, 128 × 144 bits on the large chip (`bias_sram`).
 - agree = n − |s| − |C_{i,t}| + 2q.
-- A read costs 32.5 pJ; an ASL-DVS inference needs 595 reads.
+- A read costs 8.05 pJ on the small chip (209.5 reads per DVS-Gesture inference, 120 per N-MNIST) and 32.5 pJ on the large chip (595 reads per ASL-DVS inference).
+
+The RTL also supports a factorized (R = 1) store, a 20-bit base pattern plus one sign bit per timestep. It stores 20·N + T·N bits instead of 2,000·N, but loses accuracy, so the final chips do not use it.
 
 **Scoring.** One score accumulator per class (11 / 12 bits). A top-2 tournament (two registered stages) tracks the leader and the runner-up. After timestep 99, the prediction register outputs the leader. Simulation-only checks assert, at every timestep, that the in-memory form gives exactly the XNOR-popcount scores.
 
@@ -193,7 +187,7 @@ Factorization stores 20·N + T·N bits instead of 2,000·N, and needs one class 
 - **Clock gating:** synthesis clock gating at a group size of one flop, plus latch-based ICG cells (`clk_gate.sv`), plus hierarchical gating of the per-word registers (`clk_gate_tree.sv`).
 - **Operand isolation:** the shift-accumulate network sees zeros except when its result is used.
 
-Together these brought idle power to 0.229 / 0.296 mW at 0.9 V.
+Together these brought idle power to 0.226 / 0.296 mW at 0.9 V.
 
 ### 4.12 Host interface
 
@@ -209,11 +203,11 @@ Together these brought idle power to 0.229 / 0.296 mW at 0.9 V.
 
 ## 5. Large-chip scale-up
 
-The large chip uses the same blocks with wider parameters: 40 neurons, 320 columns, 80 channels, 12-bit counters, 24 classes, a 240 × 180 geometry and a 17-bit AER word. To meet 100 MHz at that size, it adds pipeline registers at long paths. Each is a package switch (0 on the small chip, 1 on the large chip), and none changes any spike or prediction:
+The large chip uses the same blocks with wider parameters: 40 neurons, 320 columns, 80 channels, 12-bit counters, 24 classes, a 240 × 180 geometry and a 17-bit AER word. Pipeline registers at long paths keep both chips at 100 MHz. Each is a package switch, and none changes any spike or prediction. `AGREE_PIPE` is on in both chips; the others are on in the large chip only:
 
 | Switch | What it does | Cycle cost |
 |---|---|---|
-| `AGREE_PIPE` | registers the per-class agree counts before the accumulate | +4.3 cycles per sample |
+| `AGREE_PIPE` | registers the per-class agree counts before the accumulate (both chips) | +1 cycle per timestep (+100 per inference) |
 | `TOP2_QUARTERS` | four-quarter first stage of the top-2 tournament | none |
 | `EXIT_CLK_FREE` | exit and prediction controller on the free-running clock | none |
 | `LOCAL_QUERY_BUSY` | local copy of the query-busy flags (it models the packed class reads), plus one counter-set select per lane | none |
@@ -232,16 +226,16 @@ Details are in `phase1b_report.md`, `phase1c_report.md`, `phase1d_ii_report.md`,
 
 ## 7. Physical design
 
-| | Small chip `SM3` | Large chip `LC27` |
+| | Small chip `E12` | Large chip `LC27` |
 |---|---|---|
-| Die | 489.8 × 786.3 µm | 666.4 × 1,355.8 µm |
-| Floorplan | crossbar macro on top; digital region below, against its pin edge | same; counter-SRAM block raised to 85 % of the free height, next to the crossbar's row pins |
+| Die | 489.8 × 788.1 µm | 666.4 × 1,355.8 µm |
+| Floorplan | crossbar macro on top; digital region below, against its pin edge; class array directly under the crossbar, its pins facing the logic | crossbar macro on top; digital region below; counter-SRAM block raised to 85 % of the free height, next to the crossbar's row pins |
 | Crossbar macro | 221,727 µm² | 417,820 µm² |
-| Class array | 1,002 µm² | 80,332 µm² |
-| Other macros | 24 count SRAMs (1,134 µm² each), sign SRAM | 24 count SRAMs (1,174 µm² each), bias SRAM (20,192 µm²) |
-| Standard cells | ≈ 70,100 µm² at utilisation 0.55 | ≈ 168,300 µm² at utilisation 0.33 |
-| Timing at 100 MHz, slow corner (0.9 V, 125 °C) | setup +0.126 ns, hold +0.051 ns | setup +0.407 ns, hold +0.051 ns |
-| Timing, fast corner (1.1 V, 0 °C) | setup +4.032 ns, hold +0.050 ns | setup +3.933 ns, hold +0.057 ns |
+| Class array | 16,713 µm² | 80,332 µm² |
+| Other macros | 24 count SRAMs (1,134 µm² each), bias SRAM (4,577 µm²) | 24 count SRAMs (1,174 µm² each), bias SRAM (20,192 µm²) |
+| Standard cells | ≈ 69,700 µm² at utilisation 0.75 | ≈ 168,300 µm² at utilisation 0.33 |
+| Timing at 100 MHz, slow corner (0.9 V, 125 °C) | setup +0.042 ns, hold +0.055 ns | setup +0.407 ns, hold +0.051 ns |
+| Timing, fast corner (1.1 V, 0 °C) | setup +4.078 ns, hold +0.050 ns | setup +3.933 ns, hold +0.057 ns |
 
 The flow is open-source: Yosys synthesis against the slow library, then OpenROAD floorplan, timing-driven placement, CTS and global route, and OpenSTA at both corners. Both chips have zero setup and hold violations.
 
