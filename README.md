@@ -28,9 +28,9 @@ Both run at 100 MHz with zero setup and hold violations, and the RTL is bit-exac
 
 | Chip | Dataset | Accuracy | Energy / inference (0.9 V) | Energy / inference (1.1 V) | Latency | Throughput | Area |
 |---|---|---|---|---|---|---|---|
-| Small (`SM3`) | DVS-Gesture | 80.42 % | 2.97 µJ | 3.69 µJ | 1.381 ms | 724 inf/s | 0.3851 mm² |
-| Small (`SM3`) | N-MNIST | 95.00 % | 0.193 µJ | 0.234 µJ | 73.1 µs | 13,681 inf/s | 0.3851 mm² |
-| Large (`LC27`) | ASL-DVS | 88.02 % | 0.849 µJ | 1.031 µJ | 164.9 µs | 6,064 inf/s | 0.9035 mm² |
+| Small | DVS-Gesture | 80.42 % | 2.97 µJ | 3.69 µJ | 1.381 ms | 724 inf/s | 0.3851 mm² |
+| Small | N-MNIST | 95.00 % | 0.193 µJ | 0.234 µJ | 73.1 µs | 13,681 inf/s | 0.3851 mm² |
+| Large | ASL-DVS | 88.02 % | 0.849 µJ | 1.031 µJ | 164.9 µs | 6,064 inf/s | 0.9035 mm² |
 
 N-MNIST accuracy is measured with that dataset's unfactorized class image; see [`reports/ppa_results.md`](reports/ppa_results.md) for which build each number comes from.
 
@@ -44,18 +44,9 @@ N-MNIST accuracy is measured with that dataset's unfactorized class image; see [
 | Inferences/s per mm² | 1,880 | 35,525 | 6,712 |
 | Energy-delay product | 4.10 nJ·s | 0.0141 nJ·s | 0.140 nJ·s |
 
-### Against NeuroHDC (scaled to 45 nm by its authors)
-
-| | Small chip, DVS-Gesture | Small chip, N-MNIST | Large chip, ASL-DVS |
-|---|---|---|---|
-| Energy (0.9 V) | 2.97 vs 3.01 µJ (−1.4 %) | 0.193 vs 0.315 µJ (−38.8 %) | 0.849 vs 1.034 µJ (−17.9 %) |
-| Area | 0.3851 vs 0.399 mm² (−3.5 %) | 0.3851 vs 0.399 mm² (−3.5 %) | 0.9035 vs 1.182 mm² (−23.6 %) |
-| Latency | 1.381 vs 1.8 ms (−23.3 %) | 73.1 vs 80.77 µs (−9.5 %) | 164.9 vs 280.2 µs (−41.2 %) |
-| Accuracy | 80.42 vs 87.5 % | 95.00 vs 97.28 % | 88.02 vs 89.38 % |
-
 ### Area, timing and energy breakdown
 
-| | Small chip `SM3` | Large chip `LC27` |
+| | Small chip | Large chip |
 |---|---|---|
 | Die | 489.8 × 786.3 µm = 0.3851 mm² | 666.4 × 1,355.8 µm = 0.9035 mm² |
 | Crossbar macro | 0.2217 mm² | 0.4178 mm² |
@@ -104,7 +95,8 @@ The design targets always-on, near-sensor event-vision classification for batter
 | Paper section | Source |
 |---|---|
 | Architecture and dataflow | [`reports/architecture.md`](reports/architecture.md) |
-| Results, PPA tables, comparison with NeuroHDC | [`reports/ppa_results.md`](reports/ppa_results.md) |
+| Results and PPA tables | [`reports/ppa_results.md`](reports/ppa_results.md) |
+| Comparison with the state of the art | [`SOTA_table.md`](SOTA_table.md) |
 | Implementation, verification, reproduction | [`IMPLEMENTATION_README.md`](IMPLEMENTATION_README.md) |
 | Related work and benchmarking | [`reports/benchmarking_brief.md`](reports/benchmarking_brief.md) |
 | Analog design: device, array, sense front-end | [`reports/phase1a_report.md`](reports/phase1a_report.md) to [`reports/phase1f_report.md`](reports/phase1f_report.md), [`reports/crossbar_netlist.md`](reports/crossbar_netlist.md) |
