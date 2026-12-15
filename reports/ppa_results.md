@@ -1,10 +1,10 @@
-# Final design: theta-free, dataset-independent (v6)
+# PPA results: small and large chip (v6)
 
 Open-source tools only (Yosys, OpenROAD, OpenSTA, ngspice, NeuroSim, CACTI 7), 45 nm, 100 MHz. Two chips are built from one RTL with the same architecture:
 - the **small chip**: one configuration for both DVS-Gesture and N-MNIST, compared against NeuroHDC-small;
 - the **large chip**: ASL-DVS, compared against NeuroHDC-large. It is a direct scale-up of the small chip.
 
-There is **no early exit and no theta**. Every number below comes from the final RTL and its final layout: small chip `SM3`, large chip `LC27`. Both meet 100 MHz at both corners with zero setup and hold violations. The previous version of this report is kept in `final_design_v5.md`, and the early-exit design in `final_design_early_exit.md`.
+There is **no early exit and no theta**. Every number below comes from the final RTL and its final layout: small chip `SM3`, large chip `LC27`. Both meet 100 MHz at both corners with zero setup and hold violations. The architecture itself is described in [`architecture.md`](architecture.md); how to reproduce every number is in [`../IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md). The previous version of this report is [`archive/ppa_results_v5.md`](archive/ppa_results_v5.md), and the earlier early-exit design is [`archive/ppa_results_early_exit.md`](archive/ppa_results_early_exit.md).
 
 ## Results
 
@@ -42,7 +42,12 @@ Paper values come from its Table III, scaled by its authors to 45 nm with Stillm
 
 ## How the metrics are computed
 
-- **Accuracy.** For the large chip, the accuracy is that of the integer model on the full ASL-DVS test split, which equals the float accuracy. The RTL is bit-exact against the golden model on real event streams:
+- **Accuracy.** Each dataset uses its own trained model:
+  - DVS-Gesture: the R=1 factorized model, run on the factorized class store that the small chip is laid out with.
+  - N-MNIST: the unfactorized model, measured on the unfactorized class-store build of the same RTL (`--factorized 0`). The N-MNIST energy is measured on the factorized layout with a rank-1 approximation of that class image (the SNN activity is exact).
+  - ASL-DVS: the unfactorized model on the large chip. The quoted accuracy is that of the integer model on the full test split, which equals the float accuracy.
+
+  The RTL is bit-exact against the golden model on real event streams:
   - small chip: tags `w20_dvs_s0..2` and `w20_nm`;
   - large chip: tags `S_asl_s0..2`, 2,000 streams x 3 seeds.
 
@@ -62,56 +67,9 @@ Paper values come from its Table III, scaled by its authors to 45 nm with Stillm
 - **Energy per inference.** Gate-level SAIF power of the global-route netlist, plus the analog crossbar and the class-array reads; see the power method below. Energy efficiency = 1 / energy. Average power = energy x throughput. Energy-delay product = energy x latency.
 - **Supply.** Timing is signed off at the slow corner (0.9 V, 125 C), so the digital logic runs at 0.9 V with margin. The 0.9 V row uses that same slow library for power. It is pessimistic in two respects: slow process, and leakage at 125 C. The 1.1 V row uses the fast library (1.1 V, 0 C). The analog crossbar and class-array reads are costed at the 1.1 V analog supply in both rows.
 
-## Architecture (both chips)
+## Architecture
 
-A spiking front end (event counters, an analog ReRAM crossbar read in packed rows, integrate-and-fire neurons) feeds a hyperdimensional classifier: per-timestep spike vectors, a class-hypervector array read in memory, and a top-2 tournament. One RTL builds both chips.
-
-The large chip is generated from it with package overrides only (`design/rtl/scripts/make_large_rtl.py` -> `design/rtl_large`, never edited by hand).
-
-**Event counting.**
-- Event counters are lane-private: 3 AER lanes x 2 ping-pong sets x 4 banks of 128-word count SRAMs, 24 macros in all.
-- Per-lane dirty flags let the scan visit only the counter groups that received events.
-- A group is cleared when the scan reads it for the last time.
-
-**Crossbar reads.**
-- The crossbar is read in packed rows: up to 5 active rows of one count bit-plane per read, within one position band.
-- Reads are issued pass-major, and the crossbar uses shared sense channels.
-
-**Clocking.** The scan, configuration and HDC stages each run in their own clock domain. Abort and ingest enable are registered.
-
-**Class array, read in memory (both chips).**
-- The class hypervectors are read in packed reads of at most 5 spiking rows (`hdc_pkg::CLASS_PACKED`, `S_CLASS = 5`), one read per cycle.
-- The reads go through the crossbar's shared sense channels and decoupling.
-- The next timestep's scan waits for the query (`snn_ctrl` `scan_hold_i`), so class reads and SNN reads never overlap.
-
-How the class store is organised:
-- **Small chip:** the stationary factorized R=1 array, 20 x 10, of area 1,002 um^2. A read costs 7.7 pJ. An inference needs 203 reads on DVS-Gesture and 120 on N-MNIST.
-- **Large chip:** the unfactorized class store C_i,t is itself a CIM array.
-  - A read is an AND-popcount of timestep t's slice with the spiking rows.
-  - It works with a per-timestep bias table ||C_i,t||_1, stored in `bias_sram` (128 x 144 b, CACTI: 2.34 pJ per read, 37.2 uW leakage).
-  - The class score is agree = n - |S| - bias + 2q.
-  - The array occupies 0.0803 mm^2 (`studies/crossbar/scaleup/class_array_large.py`: 1.2 x (array 0.0355 + other 0.0228 + column trims / mux 0.0086) mm^2).
-  - A read costs 32.51 pJ (sense 14.91, array 6.40, word line 8.72, comparators 2.48), and an ASL-DVS inference needs 594.7 reads.
-
-The large chip's class read is the same mechanism as the small chip's, at 24 classes x 100 timesteps.
-
-**Large-chip parameters.**
-- 40 neurons: 320 crossbar columns, 10 weight macros, 80 shared sense channels.
-- 24 class slots, held in an unfactorized store. The R=1 factorized store reaches only about 64.5 % validation accuracy on 24 classes.
-- 12-bit event counters: ASL-DVS cell counts reach 3,913.
-- A 240 x 180 second sensor geometry (17-bit AER word).
-
-**Large-chip timing switches.** These are package switches: all are 0 on the small chip and 1 on the large chip. Each is bit-exact; spike rasters and predictions are identical.
-
-| Switch | What it does | Cost |
-|---|---|---|
-| `AGREE_PIPE` | registers the per-class agree counts before the accumulate | +4.3 cycles per sample on average |
-| `TOP2_QUARTERS` | the first top-2 stage registers four quarters, the second merges them | none |
-| `EXIT_CLK_FREE` | the exit controller runs on the free clock | none |
-| `LOCAL_QUERY_BUSY` | a local replica of the query-busy flags (it also models the packed class reads); a free-clock copy of the spike-valid flop; one counter-set select per lane. Each is asserted equal to the original in simulation | none |
-| `CM_PIPE` | the class-image write port is registered once at the top | none (one cycle of write latency, at load time only) |
-| `FAST_SCAN_ADD` | `count_mem`'s scan lane sum (3 lanes x 12 bits) is a carry-save stage plus a Kogge-Stone adder instead of ripple carry. Same integer | none |
-| `SA_PIPE` | `shift_accum` registers its contribution before the neurons add it, and the drain waits one more cycle (`DRAIN_CYCLES`) | +97 cycles per ASL-DVS sample (+0.6 %) |
+The two chips, their blocks and the large chip's timing switches are described in [`architecture.md`](architecture.md).
 
 ## Layout and timing
 
@@ -133,16 +91,14 @@ Flow settings:
   - Utilisation 0.55, density 0.85, timing-driven global placement.
   - CTS root CLKBUFX8 with buffers X4 / X6 / X8, clustering 30 / 160 um / 200 um.
   - Global-route repair margins: setup 0.4 ns, hold 0.05 ns.
-  - Reproduce with `lay8.sh SM3 ee_off 221700 1 --hdc-fact-area 1000`.
+  - Reproduce: [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md), section 5.
 - **Large chip:**
   - Utilisation 0.33, density 0.65, timing-driven global placement.
   - The counter-SRAM block sits at 85 % of the free height (`FP_CNT_YFRAC=0.85`), close to the crossbar's row pins.
   - CTS root CLKBUFX12 with buffers X8 / X12 / X16, clustering 16 / 80 um / 150 um, clock nets on Metal4-Metal9, clock-net repair after global route.
   - The resizer may not use delay cells as wire buffers (`RSZ_DONT_USE="DLY*"`).
   - Repair maximum wire length 500 um; global-route margins: setup 0.4 ns, hold 0.05 ns.
-  - Reproduce with `lay_large.sh LC27 --hier-names`.
-
-The environment for both is listed in `~/.cache/cim_neurohdc/`.
+  - Reproduce: [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md), section 5.
 
 ## Energy breakdown at 0.9 V
 
@@ -177,11 +133,7 @@ The power numbers come from a gate-level simulation of the global-route netlist:
   - Large chip: `packed_reads_large.py` at 80 channels, giving 190.9 pJ per read.
 - **Class-array reads:** added as reads x pJ per read, using the counts measured on the regressions (sum over timesteps of max(1, ceil(spikes / 5))).
 
-Reproduce:
-- small chip: `~/.cache/cim_neurohdc/eval2.sh SM3 w19`. The `w19` and `w20` regressions are identical sample by sample.
-- large chip: `~/.cache/cim_neurohdc/eval_large.sh LC27 S`.
-
-Both write to `design/rtl/synth/work/opt/<tag>/energy_{slow,fast}_idle.json`.
+Reproduce: [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md), section 6. The results are written to `design/rtl/synth/work/opt/<tag>/energy_{slow,fast}_idle.json`.
 
 ## Analog read: Monte Carlo
 
@@ -213,6 +165,7 @@ The class-array reads use the same 5-row packed read. The bit-exact accuracies t
 - **Data.**
   - DVS-Gesture cycle counts use the real event streams plus synthetic shuffled streams for the remaining rows (`golden.synth_events`).
   - The N-MNIST power windows use a rank-1 approximation of the class image; the SNN activity is exact.
+- **Netlist text.** `SM3` and `LC27` were synthesised from the RTL before a comment-only cleanup. The cleaned RTL is token-identical and gives identical regressions; Yosys names cells by source line, so its netlist differs slightly, and its layouts (`SM5`, `LC33`) meet timing with energy within 1 %.
 - **Design rules.** Max-slew design-rule violations remain on both layouts and are not addressed in this version. The setup and hold results above are computed with the actual slews.
 
 ## Changes since v5

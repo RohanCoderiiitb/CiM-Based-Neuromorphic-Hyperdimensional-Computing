@@ -1,6 +1,6 @@
 # Operating-point sweep, comparators and the smaller die - second optimisation pass
 
-> **Superseded for area and energy by `final_design.md`.** The 0.355 mm^2 die and the "area target met" claim below are **wrong**: the 5 kohm macro was modelled at 0.211 mm^2 and with the corrected decoupling rule it is about 0.51 mm^2 (die about 0.66 mm^2). The crossbar sweep tables are still valid at the model level.
+> **Superseded for area and energy by `ppa_results.md`.** The 0.355 mm^2 die and the "area target met" claim below are **wrong**: the 5 kohm macro was modelled at 0.211 mm^2 and with the corrected decoupling rule it is about 0.51 mm^2 (die about 0.66 mm^2). The crossbar sweep tables are still valid at the model level.
 
 Open-source tools only (Yosys, OpenROAD, OpenSTA, ngspice, NeuroSim). Tags: **[RTL]** measured on the RTL regression, **[LAYOUT]** OpenROAD detail-routed, **[POWER]** OpenSTA on the activity file of a gate-level simulation of that detail-routed netlist (zero-delay: **glitch power excluded**; one sample, row 46, timestep 10; ingest window 2,400 cycles from cycle 44,339, scan window 1,258 cycles from cycle 47,237; **100 % of the pins annotated** in every run, both libraries), **[1F]** ngspice, **[NSIM]** NeuroSim, **[MODEL]** analytic in code, **[ASSUM]** assumed.
 
