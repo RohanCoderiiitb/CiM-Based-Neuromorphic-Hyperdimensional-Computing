@@ -229,7 +229,7 @@ Details are in `phase1b_report.md`, `phase1c_report.md`, `phase1d_ii_report.md`,
 | | Small chip `E12` | Large chip `LC27` |
 |---|---|---|
 | Die | 489.8 × 788.1 µm | 666.4 × 1,355.8 µm |
-| Floorplan | crossbar macro on top; digital region below, against its pin edge; class array directly under the crossbar, its pins facing the logic | crossbar macro on top; digital region below; counter-SRAM block raised to 85 % of the free height, next to the crossbar's row pins |
+| Floorplan | crossbar macro on top; digital region below, against its pin edge; bias SRAM and class array in a column hanging from the top of the region, under the crossbar, class-array pins facing the logic | crossbar macro on top; digital region below; counter-SRAM block raised to 85 % of the free height, next to the crossbar's row pins |
 | Crossbar macro | 221,727 µm² | 417,820 µm² |
 | Class array | 16,713 µm² | 80,332 µm² |
 | Other macros | 24 count SRAMs (1,134 µm² each), bias SRAM (4,577 µm²) | 24 count SRAMs (1,174 µm² each), bias SRAM (20,192 µm²) |

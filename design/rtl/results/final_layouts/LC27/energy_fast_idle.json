@@ -14,7 +14,7 @@
   },
   "per_tag": [
    {
-    "tag": "S_asl_s0",
+    "tag": "T_asl_s0",
     "cycles": 16490.3845,
     "events": 21463.9705,
     "reads": 2137.5175,
@@ -35,7 +35,7 @@
     "avg_power_mW": 6.132302632454892
    },
    {
-    "tag": "S_asl_s1",
+    "tag": "T_asl_s1",
     "cycles": 16490.561,
     "events": 21463.9705,
     "reads": 2137.5175,
@@ -56,7 +56,7 @@
     "avg_power_mW": 6.132241005310596
    },
    {
-    "tag": "S_asl_s2",
+    "tag": "T_asl_s2",
     "cycles": 16485.7845,
     "events": 21463.9705,
     "reads": 2137.5175,

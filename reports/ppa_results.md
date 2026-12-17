@@ -89,7 +89,7 @@ Flow: Yosys (slow library), then OpenROAD floorplan, placement, CTS and global r
 Flow settings:
 - **Small chip:**
   - Synthesis keeps module-path cell names (`--hier-names`), as on the large chip.
-  - The class array sits directly under the crossbar, at the top of the digital region, with its pins facing the logic (`FP_COL_TOP=1`, `HDC_ORI=MX`); its reads use the crossbar's sense channels.
+  - The macro column (bias SRAM, then class array) hangs from the top of the digital region, directly under the crossbar, with the class array's pins facing the logic (`FP_COL_TOP=1`, `HDC_ORI=MX`); its reads use the crossbar's sense channels.
   - Utilisation 0.75, density 0.85, timing-driven global placement.
   - CTS root CLKBUFX8 with buffers X4 / X6 / X8, clustering 30 / 160 um / 200 um.
   - Global-route repair margins: setup 0.4 ns, hold 0.05 ns.
@@ -149,6 +149,18 @@ Reproduce: [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md), section 6.
 
 A packed read drives more rows (3.65-4.43 active on average), so each read costs more (97.7-100.3 pJ against 83.3 pJ); the energy saving is therefore smaller than the read saving. Note that the 1.39 uJ fixed-group figure in `operating_point_sweep_report_tcap1.json` is for 16,748 reads, the read count of the earlier early-exit design, not of a full inference.
 
+## Ablation: lane-private event counters
+
+The same RTL with 1 or 2 AER lanes instead of 3 (package parameter `N_LANES`; the small chip, full class store), on the bit-exact regression (tags `lane1_*`, `lane2_*`: same predictions and spike rasters as `w24_*`):
+
+| AER lanes | DVS-Gesture cycles (seed 0) | DVS-Gesture latency | N-MNIST cycles | N-MNIST latency |
+|---|---|---|---|---|
+| 1 | 408,936 (2.96x) | 4.09 ms | 7,436 | 74.4 us |
+| 2 | 205,441 (1.49x) | 2.05 ms | 7,415 | 74.1 us |
+| **3 (final)** | **138,205** | **1.38 ms** | **7,408** | **74.1 us** |
+
+DVS-Gesture recordings are long (about 407,000 events), so the chip is limited by event intake and latency falls almost in proportion to the number of lanes. N-MNIST is limited by the scan, so the lanes do not change it. Each lane has its own counter copy (8 count SRAMs per lane); the area and energy of the 1- and 2-lane variants were not laid out.
+
 ## Analog read: Monte Carlo
 
 `studies/crossbar/scaleup/mc_packed_read.py` simulates each 5-row packed read end to end, with results in `studies/crossbar/results/macro_512x32/mc_packed_read.json`. The model:
@@ -189,8 +201,8 @@ The class-array reads use the same 5-row packed read. The bit-exact accuracies t
   - In v6, the laid-out small chip had the factorized (R = 1) store. Its N-MNIST accuracy (95.00 %) came from the full-store build, and on the factorized store the N-MNIST model reaches only 44 %.
   - The class array is 16,713 um^2 (was 1,002 um^2), with a 128 x 56 b bias table instead of the sign table.
   - `AGREE_PIPE` is now on for both chips, which closes timing at about the same die size. It adds 100 cycles per inference (one per timestep).
-  - New layout `E12`: the class array sits directly under the crossbar, synthesis keeps module-path names, utilisation 0.75. Die 0.3860 mm^2 (v6: 0.3851).
+  - New layout `E12`: the bias SRAM and class array hang in a column from the top of the digital region, under the crossbar; synthesis keeps module-path names; utilisation 0.75. Die 0.3860 mm^2 (v6: 0.3851).
   - DVS-Gesture uses its unfactorized model: accuracy 80.42 -> 82.36 %.
-  - Energy at 0.9 V: DVS-Gesture 2.97 -> 2.92 uJ, N-MNIST 0.193 -> 0.191 uJ. (A first full-store layout with the class array mid-region, `SA75`, cost 3.28 and 0.200 uJ; moving the class array under the crossbar removed about 590 buffers and the extra ingest energy.)
+  - Energy at 0.9 V: DVS-Gesture 2.97 -> 2.92 uJ, N-MNIST 0.193 -> 0.191 uJ. (A first full-store layout with the class array mid-region, `SA75`, cost 3.28 and 0.200 uJ; moving the class array up next to the crossbar removed about 590 buffers and the extra ingest energy.)
   - N-MNIST latency 73.1 -> 74.1 us.
 - **Large chip:** unchanged in v7. Its in-memory class array (v6) replaced the CACTI SRAM class store of v5 (`L73`): area 0.9229 -> 0.9035 mm^2 (-2.1 %), but energy 0.823 -> 0.849 uJ (+3.2 %) and latency 152.3 -> 164.9 us (+8.3 %). The trade was made so that the large chip is a direct scale-up of the small chip, with the same in-memory class read.
