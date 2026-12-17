@@ -14,7 +14,7 @@ Both run at 100 MHz with zero setup and hold violations, and the RTL is bit-exac
 
 ## Architecture contributions
 
-- **Packed-row crossbar reads.** Five independent row decoders and a dispatcher gather up to 5 active rows of one count bit-plane, wherever they are in the array, into a single analog read. This cuts crossbar reads by 2.7× on DVS-Gesture compared with fixed row groups. An end-to-end Monte Carlo (device variation, wire IR drop, front-end noise) finds 0 errors in 10 million reads.
+- **Packed-row crossbar reads.** Five independent row decoders and a dispatcher gather up to 5 active rows of one count bit-plane, wherever they are in the array, into a single analog read. Compared with fixed groups of 4 rows, this gives 2.76× fewer crossbar reads and 2.29× lower crossbar energy on DVS-Gesture (2.60× and 2.25× on N-MNIST). An end-to-end Monte Carlo (device variation, wire IR drop, front-end noise) finds 0 errors in 10 million reads.
 - **HDC classification in memory, on the SNN's own sense path.** The class hypervectors sit in a ReRAM array read with the same 5-row packed reads, driven only by the neurons that spiked. It shares the crossbar's sense channels and decoupling, and is read while the crossbar is otherwise idle, so it needs no front end of its own. An exact identity, agree = n − |s| − |c| + 2q, turns each AND-popcount into the HDC agree score.
 - **Shared current-mode sensing.** Current-conveyor sense channels are shared across columns (4 passes), with per-column calibration trims, instead of an ADC per column.
 - **Lane-private, ping-pong event counters.** Three AER lanes each own a copy of the 512 counters in SRAM. One set counts timestep t + 1 while the other is scanned for timestep t, and dirty flags skip empty blocks.

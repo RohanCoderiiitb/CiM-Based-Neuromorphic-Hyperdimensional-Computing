@@ -1,0 +1,110 @@
+{
+ "asl": {
+  "mean": {
+   "accuracy": 0.8734999999999999,
+   "cycles": 16488.91,
+   "events": 21463.9705,
+   "reads": 2137.5175,
+   "digital_uJ": 0.6032467967389814,
+   "sram_share_uJ": 0.0,
+   "crossbar_uJ": 0.407987965225,
+   "energy_uJ": 1.0112347619639814,
+   "latency_us": 164.8891,
+   "avg_power_mW": 6.1328176273710895
+  },
+  "per_tag": [
+   {
+    "tag": "S_asl_s0",
+    "cycles": 16490.3845,
+    "events": 21463.9705,
+    "reads": 2137.5175,
+    "passes": 8550.07,
+    "accuracy": 0.8695,
+    "n": 2000.0,
+    "digital_uJ": 0.6032523175704335,
+    "digital_of_which_sram_uJ": 0.0,
+    "digital_split_uJ": {
+     "baseline": 0.0617433932891301,
+     "ingest": 0.0294923277375376,
+     "scan": 0.5120165965437659
+    },
+    "sram_share_uJ": 0.0,
+    "crossbar_uJ": 0.407987965225,
+    "energy_uJ": 1.0112402827954337,
+    "latency_us": 164.903845,
+    "avg_power_mW": 6.132302632454892
+   },
+   {
+    "tag": "S_asl_s1",
+    "cycles": 16490.561,
+    "events": 21463.9705,
+    "reads": 2137.5175,
+    "passes": 8550.07,
+    "accuracy": 0.875,
+    "n": 2000.0,
+    "digital_uJ": 0.6032529784227573,
+    "digital_of_which_sram_uJ": 0.0,
+    "digital_split_uJ": {
+     "baseline": 0.061744054141453814,
+     "ingest": 0.0294923277375376,
+     "scan": 0.5120165965437659
+    },
+    "sram_share_uJ": 0.0,
+    "crossbar_uJ": 0.407987965225,
+    "energy_uJ": 1.0112409436477572,
+    "latency_us": 164.90561000000002,
+    "avg_power_mW": 6.132241005310596
+   },
+   {
+    "tag": "S_asl_s2",
+    "cycles": 16485.7845,
+    "events": 21463.9705,
+    "reads": 2137.5175,
+    "passes": 8550.07,
+    "accuracy": 0.876,
+    "n": 2000.0,
+    "digital_uJ": 0.6032350942237535,
+    "digital_of_which_sram_uJ": 0.0,
+    "digital_split_uJ": {
+     "baseline": 0.06172616994245011,
+     "ingest": 0.0294923277375376,
+     "scan": 0.5120165965437659
+    },
+    "sram_share_uJ": 0.0,
+    "crossbar_uJ": 0.407987965225,
+    "energy_uJ": 1.0112230594487537,
+    "latency_us": 164.857845,
+    "avg_power_mW": 6.13390924434778
+   }
+  ]
+ },
+ "method": {
+  "stage": "global-route (provisional)",
+  "fit": {
+   "c0_J_per_cycle": 3.7442058e-12,
+   "e_event_J": 1.3740387752367439e-12,
+   "e_read_J": 5.988449176951368e-11,
+   "residual_rel": [
+    -0.04422061017969763,
+    0.00854452201784654,
+    0.027195356029350592,
+    0.0006508833440706334,
+    -0.00046696506935969866
+   ],
+   "rank": 3,
+   "lib": "fast",
+   "digits": 7
+  },
+  "sram_uw": [
+   0.0,
+   0.0
+  ],
+  "crossbar_pJ_per_read": {
+   "dvs": 100.32157648965776,
+   "nm": 92.92734317022635,
+   "c10": 101.15671708175998,
+   "asl": 190.87
+  },
+  "s_rows": 5
+ }
+}

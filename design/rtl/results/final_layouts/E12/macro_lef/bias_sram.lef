@@ -1,0 +1,939 @@
+VERSION 5.7 ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+
+MACRO bias_sram
+  CLASS BLOCK ;
+  ORIGIN 0 0 ;
+  FOREIGN bias_sram 0 0 ;
+  SIZE 95.60000000000001 BY 47.88 ;
+  SYMMETRY X Y R90 ;
+  PIN clk_i
+    DIRECTION INPUT ;
+    USE CLOCK ;
+    PORT
+      LAYER Metal6 ;
+        RECT 0.400 0 0.480 1.0 ;
+    END
+  END clk_i
+  PIN q_o[0]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 1.200 0.000 1.280 1.000 ;
+    END
+  END q_o[0]
+  PIN q_o[1]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 2.000 0.000 2.080 1.000 ;
+    END
+  END q_o[1]
+  PIN q_o[2]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 2.800 0.000 2.880 1.000 ;
+    END
+  END q_o[2]
+  PIN q_o[3]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 3.600 0.000 3.680 1.000 ;
+    END
+  END q_o[3]
+  PIN q_o[4]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 4.400 0.000 4.480 1.000 ;
+    END
+  END q_o[4]
+  PIN q_o[5]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 5.200 0.000 5.280 1.000 ;
+    END
+  END q_o[5]
+  PIN q_o[6]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 6.000 0.000 6.080 1.000 ;
+    END
+  END q_o[6]
+  PIN q_o[7]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 6.800 0.000 6.880 1.000 ;
+    END
+  END q_o[7]
+  PIN q_o[8]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 7.600 0.000 7.680 1.000 ;
+    END
+  END q_o[8]
+  PIN q_o[9]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 8.400 0.000 8.480 1.000 ;
+    END
+  END q_o[9]
+  PIN q_o[10]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 9.200 0.000 9.280 1.000 ;
+    END
+  END q_o[10]
+  PIN q_o[11]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 10.000 0.000 10.080 1.000 ;
+    END
+  END q_o[11]
+  PIN q_o[12]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 10.800 0.000 10.880 1.000 ;
+    END
+  END q_o[12]
+  PIN q_o[13]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 11.600 0.000 11.680 1.000 ;
+    END
+  END q_o[13]
+  PIN q_o[14]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 12.400 0.000 12.480 1.000 ;
+    END
+  END q_o[14]
+  PIN q_o[15]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 13.200 0.000 13.280 1.000 ;
+    END
+  END q_o[15]
+  PIN q_o[16]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 14.000 0.000 14.080 1.000 ;
+    END
+  END q_o[16]
+  PIN q_o[17]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 14.800 0.000 14.880 1.000 ;
+    END
+  END q_o[17]
+  PIN q_o[18]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 15.600 0.000 15.680 1.000 ;
+    END
+  END q_o[18]
+  PIN q_o[19]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 16.400 0.000 16.480 1.000 ;
+    END
+  END q_o[19]
+  PIN q_o[20]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 17.200 0.000 17.280 1.000 ;
+    END
+  END q_o[20]
+  PIN q_o[21]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 18.000 0.000 18.080 1.000 ;
+    END
+  END q_o[21]
+  PIN q_o[22]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 18.800 0.000 18.880 1.000 ;
+    END
+  END q_o[22]
+  PIN q_o[23]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 19.600 0.000 19.680 1.000 ;
+    END
+  END q_o[23]
+  PIN q_o[24]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 20.400 0.000 20.480 1.000 ;
+    END
+  END q_o[24]
+  PIN q_o[25]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 21.200 0.000 21.280 1.000 ;
+    END
+  END q_o[25]
+  PIN q_o[26]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 22.000 0.000 22.080 1.000 ;
+    END
+  END q_o[26]
+  PIN q_o[27]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 22.800 0.000 22.880 1.000 ;
+    END
+  END q_o[27]
+  PIN q_o[28]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 23.600 0.000 23.680 1.000 ;
+    END
+  END q_o[28]
+  PIN q_o[29]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 24.400 0.000 24.480 1.000 ;
+    END
+  END q_o[29]
+  PIN q_o[30]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 25.200 0.000 25.280 1.000 ;
+    END
+  END q_o[30]
+  PIN q_o[31]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 26.000 0.000 26.080 1.000 ;
+    END
+  END q_o[31]
+  PIN q_o[32]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 26.800 0.000 26.880 1.000 ;
+    END
+  END q_o[32]
+  PIN q_o[33]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 27.600 0.000 27.680 1.000 ;
+    END
+  END q_o[33]
+  PIN q_o[34]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 28.400 0.000 28.480 1.000 ;
+    END
+  END q_o[34]
+  PIN q_o[35]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 29.200 0.000 29.280 1.000 ;
+    END
+  END q_o[35]
+  PIN q_o[36]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 30.000 0.000 30.080 1.000 ;
+    END
+  END q_o[36]
+  PIN q_o[37]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 30.800 0.000 30.880 1.000 ;
+    END
+  END q_o[37]
+  PIN q_o[38]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 31.600 0.000 31.680 1.000 ;
+    END
+  END q_o[38]
+  PIN q_o[39]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 32.400 0.000 32.480 1.000 ;
+    END
+  END q_o[39]
+  PIN q_o[40]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 33.200 0.000 33.280 1.000 ;
+    END
+  END q_o[40]
+  PIN q_o[41]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 34.000 0.000 34.080 1.000 ;
+    END
+  END q_o[41]
+  PIN q_o[42]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 34.800 0.000 34.880 1.000 ;
+    END
+  END q_o[42]
+  PIN q_o[43]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 35.600 0.000 35.680 1.000 ;
+    END
+  END q_o[43]
+  PIN q_o[44]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 36.400 0.000 36.480 1.000 ;
+    END
+  END q_o[44]
+  PIN q_o[45]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 37.200 0.000 37.280 1.000 ;
+    END
+  END q_o[45]
+  PIN q_o[46]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 38.000 0.000 38.080 1.000 ;
+    END
+  END q_o[46]
+  PIN q_o[47]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 38.800 0.000 38.880 1.000 ;
+    END
+  END q_o[47]
+  PIN q_o[48]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 39.600 0.000 39.680 1.000 ;
+    END
+  END q_o[48]
+  PIN q_o[49]
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal4 ;
+        RECT 40.400 0.000 40.480 1.000 ;
+    END
+  END q_o[49]
+  PIN we_i
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 42.000 0.000 42.080 1.000 ;
+    END
+  END we_i
+  PIN re_i
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 42.800 0.000 42.880 1.000 ;
+    END
+  END re_i
+  PIN a_i[0]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 43.600 0.000 43.680 1.000 ;
+    END
+  END a_i[0]
+  PIN a_i[1]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 44.400 0.000 44.480 1.000 ;
+    END
+  END a_i[1]
+  PIN a_i[2]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 45.200 0.000 45.280 1.000 ;
+    END
+  END a_i[2]
+  PIN a_i[3]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 46.000 0.000 46.080 1.000 ;
+    END
+  END a_i[3]
+  PIN a_i[4]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 46.800 0.000 46.880 1.000 ;
+    END
+  END a_i[4]
+  PIN a_i[5]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 47.600 0.000 47.680 1.000 ;
+    END
+  END a_i[5]
+  PIN a_i[6]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 48.400 0.000 48.480 1.000 ;
+    END
+  END a_i[6]
+  PIN d_i[0]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 49.200 0.000 49.280 1.000 ;
+    END
+  END d_i[0]
+  PIN d_i[1]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 50.000 0.000 50.080 1.000 ;
+    END
+  END d_i[1]
+  PIN d_i[2]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 50.800 0.000 50.880 1.000 ;
+    END
+  END d_i[2]
+  PIN d_i[3]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 51.600 0.000 51.680 1.000 ;
+    END
+  END d_i[3]
+  PIN d_i[4]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 52.400 0.000 52.480 1.000 ;
+    END
+  END d_i[4]
+  PIN d_i[5]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 53.200 0.000 53.280 1.000 ;
+    END
+  END d_i[5]
+  PIN d_i[6]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 54.000 0.000 54.080 1.000 ;
+    END
+  END d_i[6]
+  PIN d_i[7]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 54.800 0.000 54.880 1.000 ;
+    END
+  END d_i[7]
+  PIN d_i[8]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 55.600 0.000 55.680 1.000 ;
+    END
+  END d_i[8]
+  PIN d_i[9]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 56.400 0.000 56.480 1.000 ;
+    END
+  END d_i[9]
+  PIN d_i[10]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 57.200 0.000 57.280 1.000 ;
+    END
+  END d_i[10]
+  PIN d_i[11]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 58.000 0.000 58.080 1.000 ;
+    END
+  END d_i[11]
+  PIN d_i[12]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 58.800 0.000 58.880 1.000 ;
+    END
+  END d_i[12]
+  PIN d_i[13]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 59.600 0.000 59.680 1.000 ;
+    END
+  END d_i[13]
+  PIN d_i[14]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 60.400 0.000 60.480 1.000 ;
+    END
+  END d_i[14]
+  PIN d_i[15]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 61.200 0.000 61.280 1.000 ;
+    END
+  END d_i[15]
+  PIN d_i[16]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 62.000 0.000 62.080 1.000 ;
+    END
+  END d_i[16]
+  PIN d_i[17]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 62.800 0.000 62.880 1.000 ;
+    END
+  END d_i[17]
+  PIN d_i[18]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 63.600 0.000 63.680 1.000 ;
+    END
+  END d_i[18]
+  PIN d_i[19]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 64.400 0.000 64.480 1.000 ;
+    END
+  END d_i[19]
+  PIN d_i[20]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 65.200 0.000 65.280 1.000 ;
+    END
+  END d_i[20]
+  PIN d_i[21]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 66.000 0.000 66.080 1.000 ;
+    END
+  END d_i[21]
+  PIN d_i[22]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 66.800 0.000 66.880 1.000 ;
+    END
+  END d_i[22]
+  PIN d_i[23]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 67.600 0.000 67.680 1.000 ;
+    END
+  END d_i[23]
+  PIN d_i[24]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 68.400 0.000 68.480 1.000 ;
+    END
+  END d_i[24]
+  PIN d_i[25]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 69.200 0.000 69.280 1.000 ;
+    END
+  END d_i[25]
+  PIN d_i[26]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 70.000 0.000 70.080 1.000 ;
+    END
+  END d_i[26]
+  PIN d_i[27]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 70.800 0.000 70.880 1.000 ;
+    END
+  END d_i[27]
+  PIN d_i[28]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 71.600 0.000 71.680 1.000 ;
+    END
+  END d_i[28]
+  PIN d_i[29]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 72.400 0.000 72.480 1.000 ;
+    END
+  END d_i[29]
+  PIN d_i[30]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 73.200 0.000 73.280 1.000 ;
+    END
+  END d_i[30]
+  PIN d_i[31]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 74.000 0.000 74.080 1.000 ;
+    END
+  END d_i[31]
+  PIN d_i[32]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 74.800 0.000 74.880 1.000 ;
+    END
+  END d_i[32]
+  PIN d_i[33]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 75.600 0.000 75.680 1.000 ;
+    END
+  END d_i[33]
+  PIN d_i[34]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 76.400 0.000 76.480 1.000 ;
+    END
+  END d_i[34]
+  PIN d_i[35]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 77.200 0.000 77.280 1.000 ;
+    END
+  END d_i[35]
+  PIN d_i[36]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 78.000 0.000 78.080 1.000 ;
+    END
+  END d_i[36]
+  PIN d_i[37]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 78.800 0.000 78.880 1.000 ;
+    END
+  END d_i[37]
+  PIN d_i[38]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 79.600 0.000 79.680 1.000 ;
+    END
+  END d_i[38]
+  PIN d_i[39]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 80.400 0.000 80.480 1.000 ;
+    END
+  END d_i[39]
+  PIN d_i[40]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 81.200 0.000 81.280 1.000 ;
+    END
+  END d_i[40]
+  PIN d_i[41]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 82.000 0.000 82.080 1.000 ;
+    END
+  END d_i[41]
+  PIN d_i[42]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 82.800 0.000 82.880 1.000 ;
+    END
+  END d_i[42]
+  PIN d_i[43]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 83.600 0.000 83.680 1.000 ;
+    END
+  END d_i[43]
+  PIN d_i[44]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 84.400 0.000 84.480 1.000 ;
+    END
+  END d_i[44]
+  PIN d_i[45]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 85.200 0.000 85.280 1.000 ;
+    END
+  END d_i[45]
+  PIN d_i[46]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 86.000 0.000 86.080 1.000 ;
+    END
+  END d_i[46]
+  PIN d_i[47]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 86.800 0.000 86.880 1.000 ;
+    END
+  END d_i[47]
+  PIN d_i[48]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 87.600 0.000 87.680 1.000 ;
+    END
+  END d_i[48]
+  PIN d_i[49]
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal6 ;
+        RECT 88.400 0.000 88.480 1.000 ;
+    END
+  END d_i[49]
+  PIN VDD
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER Metal10 ;
+        RECT 5.000 2.000 6.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 21.000 2.000 22.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 37.000 2.000 38.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 53.000 2.000 54.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 69.000 2.000 70.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 85.000 2.000 86.000 46.880 ;
+    END
+  END VDD
+  PIN VSS
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER Metal10 ;
+        RECT 9.000 2.000 10.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 25.000 2.000 26.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 41.000 2.000 42.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 57.000 2.000 58.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 73.000 2.000 74.000 46.880 ;
+      LAYER Metal10 ;
+        RECT 89.000 2.000 90.000 46.880 ;
+    END
+  END VSS
+  OBS
+    LAYER Metal1 ;
+      RECT 0 1.200 95.60000000000001 47.88 ;
+    LAYER Metal2 ;
+      RECT 0 1.200 95.60000000000001 47.88 ;
+    LAYER Metal3 ;
+      RECT 0 1.200 95.60000000000001 47.88 ;
+    LAYER Metal4 ;
+      RECT 0 1.200 95.60000000000001 47.88 ;
+  END
+END bias_sram
+
+END LIBRARY

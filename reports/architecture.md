@@ -124,7 +124,7 @@ A crossbar row can only be on or off, but a count is a number. So the counts are
 4. **Flush:** at the end of a quarter, or at the end of a pass over the counters, partly full reads are issued.
 5. **Passes:** the 11 / 12 count bit-planes are handled 3 per pass over the dirty groups. Another pass follows only while some group still has higher bits set.
 
-Packing cut DVS-Gesture crossbar reads from about 28,000 to 10,300 per recording (2.7× fewer). A read never mixes bit-planes, and never mixes the 4 quarters of the array (128 rows each), so that all its rows see a similar row-line gain.
+Compared with fixed groups of 4 adjacent rows, on the same operating point and for full inferences, packing cuts DVS-Gesture crossbar reads from 28,476 to 10,334 per recording (2.76× fewer) and crossbar energy from 2.37 to 1.04 µJ (2.29× lower); on N-MNIST, 2.60× fewer reads and 2.25× lower energy (`studies/crossbar/scaleup/read_ablation.py`). A read never mixes bit-planes, and never mixes the 4 quarters of the array (128 rows each), so that all its rows see a similar row-line gain.
 
 ### 4.5 ReRAM crossbar (`cim_macro.sv` model; circuit in `studies/crossbar`)
 

@@ -1,0 +1,92 @@
+Startpoint: u_snn.u_shift_accum._4420_
+            (rising edge-triggered flip-flop clocked by clk)
+Endpoint: u_snn.u_neurons._25911_
+          (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+Fanout      Cap     Slew    Delay     Time   Description
+---------------------------------------------------------------------------------
+                            0.000    0.000   clock clk (rise edge)
+                            3.351    3.351   clock network delay (propagated)
+                   0.198    0.000    3.351 ^ u_snn.u_shift_accum._4420_/CK (DFFHQX8)
+     2    0.027    0.108    0.403    3.754 v u_snn.u_shift_accum._4420_/Q (DFFHQX8)
+     4    0.020    0.066    0.138    3.892 v fanout55751/Y (BUFX12)
+     4    0.007    0.039    0.103    3.995 v load_slew55763/Y (BUFX12)
+     5    0.016    0.058    0.101    4.096 v load_slew55757/Y (BUFX12)
+     4    0.020    0.067    0.063    4.159 ^ u_snn.u_neurons._19575_/Y (INVX8)
+     1    0.015    0.052    0.140    4.298 ^ u_snn.u_neurons._19576_/Y (CLKAND2X12)
+     2    0.007    0.040    0.096    4.394 ^ fanout54560/Y (BUFX6)
+     2    0.025    0.064    0.112    4.506 ^ fanout54553/Y (BUFX12)
+     2    0.004    0.032    0.104    4.610 ^ fanout54546/Y (BUFX12)
+     2    0.009    0.039    0.093    4.703 ^ wire54551/Y (BUFX12)
+     7    0.017    0.128    0.142    4.845 ^ rebuffer64461/Y (BUFX3)
+     7    0.018    0.068    0.157    5.002 ^ rebuffer64460/Y (BUFX8)
+     1    0.002    0.061    0.225    5.227 ^ u_snn.u_neurons._21681_/Y (AO22X2)
+     2    0.004    0.054    0.133    5.361 ^ u_snn.u_neurons._21683_/Y (OR2X2)
+     2    0.004    0.085    0.216    5.577 v u_snn.u_neurons._21688_/Y (CLKXOR2X2)
+     2    0.005    0.084    0.143    5.720 v u_snn.u_neurons._21689_/Y (AND2X2)
+     2    0.007    0.117    0.218    5.938 v u_snn.u_neurons._21690_/Y (AO21X2)
+     2    0.006    0.058    0.085    6.023 ^ u_snn.u_neurons._21692_/Y (NAND2X4)
+     3    0.007    0.132    0.121    6.144 v u_snn.u_neurons._21693_/Y (OAI2BB1X4)
+     1    0.005    0.055    0.086    6.230 ^ u_snn.u_neurons._21694_/Y (NAND2X4)
+     2    0.008    0.157    0.116    6.346 v u_snn.u_neurons._21695_/Y (NAND2X4)
+     2    0.004    0.048    0.161    6.508 v u_snn.u_neurons._21696_/Y (AND2X4)
+     2    0.003    0.072    0.175    6.683 v u_snn.u_neurons._21697_/Y (AO21X2)
+     1    0.004    0.079    0.140    6.823 v u_snn.u_neurons._21698_/Y (OA21X2)
+     2    0.006    0.103    0.208    7.030 v u_snn.u_neurons._21699_/Y (AO21X2)
+     2    0.004    0.049    0.072    7.102 ^ u_snn.u_neurons._21700_/Y (NAND2X4)
+     2    0.006    0.068    0.202    7.304 ^ u_snn.u_neurons._21701_/Y (OA21X4)
+     1    0.004    0.094    0.090    7.394 v u_snn.u_neurons._21702_/Y (NAND2X4)
+     2    0.040    0.113    0.166    7.561 v u_snn.u_neurons._21703_/Y (CLKAND2X12)
+     2    0.004    0.044    0.070    7.631 ^ u_snn.u_neurons._21704_/Y (NAND2X6)
+     2    0.011    0.189    0.148    7.779 v u_snn.u_neurons._21705_/Y (OAI21X4)
+     1    0.003    0.077    0.129    7.908 ^ u_snn.u_neurons._21706_/Y (AOI21X4)
+     2    0.005    0.095    0.096    8.004 v u_snn.u_neurons._21707_/Y (AOI2BB1X2)
+     2    0.008    0.083    0.146    8.150 v u_snn.u_neurons._21708_/Y (CLKAND2X3)
+     2    0.004    0.078    0.196    8.346 v u_snn.u_neurons._21709_/Y (AO21X2)
+     2    0.008    0.087    0.193    8.540 v u_snn.u_neurons._21711_/Y (AOI2BB1X4)
+     2    0.003    0.042    0.059    8.599 ^ u_snn.u_neurons._21712_/Y (NAND2X4)
+     2    0.004    0.073    0.210    8.809 ^ u_snn.u_neurons._21713_/Y (OA21X2)
+     2    0.008    0.082    0.203    9.012 ^ u_snn.u_neurons._21715_/Y (OAI2BB1X4)
+     2    0.005    0.057    0.069    9.081 v u_snn.u_neurons._21716_/Y (NOR2X4)
+     2    0.004    0.125    0.108    9.189 ^ u_snn.u_neurons._21717_/Y (AOI21X2)
+     2    0.004    0.076    0.253    9.442 ^ u_snn.u_neurons._21719_/Y (AO21X2)
+     2    0.003    0.068    0.074    9.516 v u_snn.u_neurons._21720_/Y (NOR2X2)
+     2    0.005    0.092    0.196    9.712 v u_snn.u_neurons._21721_/Y (AO21X2)
+     1    0.002    0.057    0.138    9.850 v u_snn.u_neurons._21722_/Y (OA21X2)
+     2    0.003    0.070    0.178   10.028 v u_snn.u_neurons._21723_/Y (AO21X2)
+     2    0.004    0.071    0.071   10.099 ^ u_snn.u_neurons._21724_/Y (NAND2X2)
+     2    0.006    0.069    0.213   10.312 ^ u_snn.u_neurons._21725_/Y (OA21X4)
+     1    0.001    0.049    0.067   10.379 v u_snn.u_neurons._21726_/Y (AOI2BB1X2)
+     2    0.004    0.117    0.100   10.479 ^ u_snn.u_neurons._21727_/Y (AOI21X2)
+     2    0.005    0.069    0.163   10.642 ^ u_snn.u_neurons._21728_/Y (OR2X2)
+     2    0.004    0.102    0.109   10.751 v u_snn.u_neurons._21729_/Y (OAI2BB1X4)
+     1    0.003    0.074    0.093   10.844 ^ u_snn.u_neurons._21730_/Y (AOI21X4)
+     2    0.011    0.108    0.095   10.939 v u_snn.u_neurons._21731_/Y (AOI2BB1X4)
+     2    0.005    0.082    0.153   11.092 v u_snn.u_neurons._21732_/Y (AND2X2)
+     2    0.008    0.087    0.203   11.295 v u_snn.u_neurons._21733_/Y (AO21X4)
+     1    0.002    0.084    0.095   11.391 ^ u_snn.u_neurons._21734_/Y (AOI21X2)
+     2    0.004    0.079    0.091   11.482 v u_snn.u_neurons._21735_/Y (AOI2BB1X2)
+     2    0.003    0.059    0.071   11.553 ^ u_snn.u_neurons._21736_/Y (NAND2X2)
+     2    0.019    0.131    0.244   11.797 ^ u_snn.u_neurons._21737_/Y (OA21X4)
+     1    0.002    0.088    0.142   11.939 v u_snn.u_neurons._21742_/Y (OAI21X4)
+     4    0.007    0.113    0.112   12.051 ^ u_snn.u_neurons._21743_/Y (AOI21X4)
+     1    0.003    0.064    0.230   12.281 ^ u_snn.u_neurons._21931_/Y (AND2X2)
+                   0.064    0.000   12.281 ^ u_snn.u_neurons._25911_/D (DFFHQX1)
+                                    12.281   data arrival time
+
+                           10.000   10.000   clock clk (rise edge)
+                            2.779   12.779   clock network delay (propagated)
+                            0.001   12.780   clock reconvergence pessimism
+                                    12.780 ^ u_snn.u_neurons._25911_/CK (DFFHQX1)
+                           -0.092   12.688   library setup time
+                                    12.688   data required time
+---------------------------------------------------------------------------------
+                                    12.688   data required time
+                                   -12.281   data arrival time
+---------------------------------------------------------------------------------
+                                     0.407   slack (MET)
+
+

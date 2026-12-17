@@ -22,3 +22,4 @@ results/ppa/**/vcd_job/
 results/ppa/**/gate_out.txt
 results/ppa/gl/
 results/ppa/trial/
+!results/hdc/w24_*.timesteps.jsonl.gz

@@ -137,6 +137,18 @@ The power numbers come from a gate-level simulation of the global-route netlist:
 
 Reproduce: [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md), section 6. The results are written to `design/rtl/synth/work/opt/<tag>/energy_{slow,fast}_idle.json`.
 
+## Ablation: packed-row reads
+
+`studies/crossbar/scaleup/read_ablation.py` (results in `studies/crossbar/results/macro_512x32/read_ablation.json`) compares the read schemes on the same footing: the same 3.5 kohm operating point, the same per-read energy function as `packed_reads.py`, full inferences (all 100 timesteps), golden count vectors. Only the read population changes.
+
+| Read scheme | DVS-Gesture reads | DVS-Gesture crossbar energy | N-MNIST reads | N-MNIST crossbar energy |
+|---|---|---|---|---|
+| fixed groups of 4 adjacent rows | 28,476 (1.61 active rows per read, 83.3 pJ) | 2.372 uJ | 2,604 (1.21 active, 80.3 pJ) | 0.209 uJ |
+| packed, up to 4 active rows | 12,537 (2.27x fewer) | 1.225 uJ (1.94x lower) | 1,124 (2.32x fewer) | 0.103 uJ (2.03x lower) |
+| **packed, up to 5 active rows (final)** | **10,334 (2.76x fewer)** | **1.037 uJ (2.29x lower)** | **1,000 (2.60x fewer)** | **0.093 uJ (2.25x lower)** |
+
+A packed read drives more rows (3.65-4.43 active on average), so each read costs more (97.7-100.3 pJ against 83.3 pJ); the energy saving is therefore smaller than the read saving. Note that the 1.39 uJ fixed-group figure in `operating_point_sweep_report_tcap1.json` is for 16,748 reads, the read count of the earlier early-exit design, not of a full inference.
+
 ## Analog read: Monte Carlo
 
 `studies/crossbar/scaleup/mc_packed_read.py` simulates each 5-row packed read end to end, with results in `studies/crossbar/results/macro_512x32/mc_packed_read.json`. The model:
@@ -164,7 +176,10 @@ The class-array reads use the same 5-row packed read. The bit-exact accuracies t
 - **SRAMs:**
   - Count SRAMs and the bias SRAMs come from CACTI 7 (generic ITRS 45 nm LOP). A count SRAM is 1,134 um^2 (1,174 um^2 on the large chip, with 12-bit counters): read 0.284 pJ, write 0.340 pJ, leakage 4.64 uW. The small chip's bias table is 128 x 56 b: 0.86 pJ per read, 13.1 uW leakage.
   - The SRAM macro abstracts block Metal1-Metal4.
-- **Data.** DVS-Gesture cycle counts use the real event streams plus synthetic shuffled streams for the remaining rows (`golden.synth_events`).
+- **Data.**
+  - DVS-Gesture cycle counts use the real event streams plus synthetic shuffled streams for the remaining rows (`golden.synth_events`).
+  - ASL-DVS: the split follows NeuroHDC's protocol (random 80/20 over samples, seed 0), but the samples are our own segmentation: consecutive, non-overlapping 100 ms windows of every recording, 107,955 samples (the published dataset has about 100,800 samples with its own boundaries). See `studies/algorithm/phase4_more_datasets/src/prep_asldvs.py`.
+- **Device effects not modelled.** Phase 1D-ii (`phase1d_ii_report.md`) identifies effects that the final energy and accuracy numbers do not include: read disturb, the energy and time of programming the weights and class patterns, and the temperature dependence of the read path through the access transistor (the device model itself has no temperature term).
 - **Netlist text (large chip).** `LC27` was synthesised from the RTL before a comment-only cleanup. The cleaned RTL is token-identical and gives identical regressions; Yosys names cells by source line, so its netlist differs slightly, and its layout (`LC33`) meets timing with energy within 1 %.
 - **Design rules.** Max-slew design-rule violations remain on both layouts and are not addressed in this version. The setup and hold results above are computed with the actual slews.
 
@@ -178,4 +193,4 @@ The class-array reads use the same 5-row packed read. The bit-exact accuracies t
   - DVS-Gesture uses its unfactorized model: accuracy 80.42 -> 82.36 %.
   - Energy at 0.9 V: DVS-Gesture 2.97 -> 2.92 uJ, N-MNIST 0.193 -> 0.191 uJ. (A first full-store layout with the class array mid-region, `SA75`, cost 3.28 and 0.200 uJ; moving the class array under the crossbar removed about 590 buffers and the extra ingest energy.)
   - N-MNIST latency 73.1 -> 74.1 us.
-- **Large chip:** unchanged.
+- **Large chip:** unchanged in v7. Its in-memory class array (v6) replaced the CACTI SRAM class store of v5 (`L73`): area 0.9229 -> 0.9035 mm^2 (-2.1 %), but energy 0.823 -> 0.849 uJ (+3.2 %) and latency 152.3 -> 164.9 us (+8.3 %). The trade was made so that the large chip is a direct scale-up of the small chip, with the same in-memory class read.

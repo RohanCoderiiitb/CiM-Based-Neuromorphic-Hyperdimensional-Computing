@@ -1,0 +1,104 @@
+{
+ "windows": [
+  {
+   "spec": "dvs:46:20000:4000",
+   "dataset": "dvs",
+   "row": 46,
+   "start": 20000,
+   "length": 4000,
+   "power_w": 0.0020658101,
+   "leakage_w": 0.00013006118,
+   "ann": {
+    "saif": 59879,
+    "unannotated": 2100
+   },
+   "golden": true,
+   "cycles": 4001,
+   "events": 11883,
+   "reads": 1508
+  },
+  {
+   "spec": "dvs:46:60000:4000",
+   "dataset": "dvs",
+   "row": 46,
+   "start": 60000,
+   "length": 4000,
+   "power_w": 0.0021304691,
+   "leakage_w": 0.00013006131,
+   "ann": {
+    "saif": 59879,
+    "unannotated": 2100
+   },
+   "golden": true,
+   "cycles": 4001,
+   "events": 11883,
+   "reads": 1605
+  },
+  {
+   "spec": "dvs:46:100000:4000",
+   "dataset": "dvs",
+   "row": 46,
+   "start": 100000,
+   "length": 4000,
+   "power_w": 0.0022198514,
+   "leakage_w": 0.00013006364,
+   "ann": {
+    "saif": 59879,
+    "unannotated": 2100
+   },
+   "golden": true,
+   "cycles": 4001,
+   "events": 11856,
+   "reads": 1744
+  },
+  {
+   "spec": "nm:7:200:2500",
+   "dataset": "nm",
+   "row": 7,
+   "start": 200,
+   "length": 2500,
+   "power_w": 0.0018222467,
+   "leakage_w": 0.00013006055,
+   "ann": {
+    "saif": 59879,
+    "unannotated": 2100
+   },
+   "golden": true,
+   "cycles": 2501,
+   "events": 1480,
+   "reads": 1310
+  },
+  {
+   "spec": "nm:7:2700:2500",
+   "dataset": "nm",
+   "row": 7,
+   "start": 2700,
+   "length": 2500,
+   "power_w": 0.001840896,
+   "leakage_w": 0.00013005966,
+   "ann": {
+    "saif": 59879,
+    "unannotated": 2100
+   },
+   "golden": true,
+   "cycles": 2501,
+   "events": 1529,
+   "reads": 1343
+  }
+ ],
+ "fit": {
+  "c0_J_per_cycle": 2.8192662e-12,
+  "e_event_J": 2.6885410433891103e-12,
+  "e_read_J": 2.61678777707808e-11,
+  "residual_rel": [
+   0.0004345254878319841,
+   -0.0001502530945916032,
+   -0.00027302440605814785,
+   -0.0058024819872027475,
+   0.005743055208484293
+  ],
+  "rank": 3,
+  "lib": "fast",
+  "digits": 7
+ }
+}

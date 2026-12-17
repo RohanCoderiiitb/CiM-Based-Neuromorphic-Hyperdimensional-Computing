@@ -1,0 +1,16 @@
+set IO_W 450.0
+set CORE_W 469.80
+set DIE_W 489.80
+set DIE_H 788.05
+set MARGIN 10.0
+set CIM_X 10.00
+set CIM_Y 306.09
+set UTIL_TARGET 0.75
+set MAC_count_sram_X 15.00
+set MAC_count_sram_Y 15.26
+set EV_X0 196.00
+set EV_X1 346.00
+set MAC_bias_sram_X 346.20
+set MAC_bias_sram_Y 248.21
+set HDC_X 346.20
+set HDC_Y 108.25

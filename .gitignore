@@ -5,7 +5,6 @@
 .venv/
 
 # local planning document
-IMPLEMENTATION_README.md
 
 # Python / tool caches
 __pycache__/

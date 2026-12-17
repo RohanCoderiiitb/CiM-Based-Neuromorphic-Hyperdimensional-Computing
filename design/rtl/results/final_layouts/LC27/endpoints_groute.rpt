@@ -1,0 +1,36 @@
+max_delay/setup group clk
+
+                                     Required   Actual
+Endpoint                                Delay    Delay    Slack
+---------------------------------------------------------------
+u_snn.u_neurons._25911_/D (DFFHQX1)    12.688   12.281    0.407 (MET)
+u_snn.u_neurons._25901_/D (DFFHQX1)    12.687   12.278    0.409 (MET)
+u_snn.u_neurons._25835_/D (DFFHQX1)    12.637   12.221    0.415 (MET)
+u_snn.u_neurons._24957_/D (DFFHQX1)    12.645   12.224    0.420 (MET)
+u_snn.u_neurons._25395_/D (DFFHQX1)    12.642   12.221    0.421 (MET)
+u_snn.u_neurons._25902_/D (DFFHQX1)    12.838   12.410    0.427 (MET)
+u_snn.u_neurons._25889_/D (DFFHQX1)    12.626   12.199    0.427 (MET)
+u_snn.u_neurons._25891_/D (DFFHQX1)    12.711   12.281    0.430 (MET)
+u_snn.u_neurons._24637_/D (DFFHQX1)    12.651   12.221    0.431 (MET)
+u_snn.u_neurons._25837_/D (DFFHQX1)    12.638   12.207    0.431 (MET)
+u_snn.u_neurons._25904_/D (DFFQX2)     12.598   12.165    0.433 (MET)
+u_snn.u_neurons._25888_/D (DFFHQX1)    12.696   12.263    0.433 (MET)
+u_snn.u_neurons._25912_/D (DFFHQX1)    12.834   12.400    0.434 (MET)
+u_snn.u_neurons._25897_/D (DFFHQX1)    12.677   12.242    0.435 (MET)
+u_snn.u_neurons._25882_/D (DFFHQX1)    12.835   12.399    0.435 (MET)
+u_snn.u_neurons._25397_/D (DFFHQX1)    12.642   12.206    0.435 (MET)
+u_snn.u_neurons._25877_/D (DFFHQX1)    12.668   12.230    0.438 (MET)
+u_snn.u_count_mem.g_set[0].g_lane[2].g_bank[3].u_sram/ra_i[2] (count_sram)   10.789   10.350    0.439 (MET)
+u_snn.u_count_mem.g_set[0].g_lane[2].g_bank[2].u_sram/ra_i[2] (count_sram)   10.790   10.351    0.439 (MET)
+u_snn.u_neurons._25880_/D (DFFHQX1)    12.699   12.257    0.442 (MET)
+u_snn.u_neurons._25884_/D (DFFHQX1)    12.608   12.164    0.444 (MET)
+u_snn.u_count_mem.g_set[0].g_lane[2].g_bank[1].u_sram/ra_i[2] (count_sram)   10.796   10.351    0.445 (MET)
+u_snn.u_neurons._25887_/D (DFFHQX1)    12.675   12.230    0.445 (MET)
+u_snn.u_count_mem.g_set[0].g_lane[2].g_bank[0].u_sram/ra_i[2] (count_sram)   10.798   10.351    0.446 (MET)
+u_snn.u_neurons._25900_/D (DFFHQX1)    12.707   12.258    0.450 (MET)
+u_snn.u_count_mem.g_set[0].g_lane[2].g_bank[0].u_sram/re_i (count_sram)   10.798   10.346    0.451 (MET)
+u_snn.u_neurons._25908_/D (DFFHQX1)    12.715   12.263    0.452 (MET)
+u_snn.u_neurons._25894_/D (DFFQX2)     12.614   12.161    0.453 (MET)
+u_snn.u_neurons._25914_/D (DFFHQX1)    12.613   12.160    0.453 (MET)
+u_snn.u_neurons._25910_/D (DFFHQX1)    12.707   12.254    0.454 (MET)
+

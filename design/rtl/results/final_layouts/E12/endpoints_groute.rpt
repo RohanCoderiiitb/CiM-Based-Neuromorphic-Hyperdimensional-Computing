@@ -1,0 +1,36 @@
+max_delay/setup group clk
+
+                                     Required   Actual
+Endpoint                                Delay    Delay    Slack
+---------------------------------------------------------------
+u_query._4411_/D (DFFQX2)              12.794   12.752    0.042 (MET)
+u_query._4413_/D (DFFHQX1)             12.810   12.752    0.058 (MET)
+u_query._4412_/D (DFFHQX1)             12.814   12.737    0.077 (MET)
+u_query._4418_/D (DFFQX2)              12.803   12.632    0.172 (MET)
+u_query._4417_/D (DFFHQX1)             12.810   12.633    0.177 (MET)
+u_query._4414_/D (DFFQX2)              12.925   12.737    0.188 (MET)
+u_snn.u_neurons._11067_/D (DFFHQX1)    12.481   12.256    0.225 (MET)
+u_snn.u_neurons._10709_/D (DFFHQX1)    12.491   12.263    0.227 (MET)
+u_snn.u_neurons._11223_/D (DFFHQX1)    12.485   12.256    0.229 (MET)
+u_snn.u_neurons._10539_/D (DFFHQX1)    12.504   12.267    0.238 (MET)
+u_snn.u_neurons._11147_/D (DFFHQX1)    12.495   12.251    0.245 (MET)
+u_snn.u_neurons._11019_/D (DFFHQX1)    12.509   12.258    0.251 (MET)
+u_snn.u_neurons._11062_/D (DFFHQX1)    12.508   12.255    0.253 (MET)
+u_snn.u_neurons._11072_/D (DFFHQX1)    12.509   12.254    0.255 (MET)
+u_query._4420_/D (DFFHQX1)             12.792   12.498    0.294 (MET)
+u_query._4416_/D (DFFHQX1)             12.928   12.631    0.297 (MET)
+u_query._4415_/D (DFFHQX8)             12.936   12.615    0.321 (MET)
+u_query._4458_/D (DFFHQX1)             12.813   12.479    0.334 (MET)
+u_query._4459_/D (DFFHQX1)             12.819   12.477    0.342 (MET)
+u_query._4457_/D (DFFHQX1)             12.817   12.474    0.343 (MET)
+u_query._4419_/D (DFFHQX1)             12.800   12.423    0.377 (MET)
+u_snn.u_neurons._11058_/D (DFFHQX1)    12.464   12.061    0.403 (MET)
+u_query._4438_/D (DFFQX4)              12.896   12.492    0.404 (MET)
+u_snn.u_neurons._11068_/D (DFFHQX1)    12.474   12.064    0.410 (MET)
+u_snn.u_neurons._10675_/D (DFFHQX1)    12.572   12.161    0.411 (MET)
+u_snn.u_neurons._10505_/D (DFFHQX1)    12.584   12.172    0.411 (MET)
+u_snn.u_neurons._11075_/D (DFFHQX1)    12.489   12.072    0.418 (MET)
+u_snn.u_neurons._11059_/D (DFFHQX1)    12.513   12.095    0.418 (MET)
+u_snn.u_neurons._11074_/D (DFFHQX1)    12.510   12.091    0.420 (MET)
+u_snn.u_neurons._10951_/D (DFFHQX1)    12.476   12.056    0.420 (MET)
+

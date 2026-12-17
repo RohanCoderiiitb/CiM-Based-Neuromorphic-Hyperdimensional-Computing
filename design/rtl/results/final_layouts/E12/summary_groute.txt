@@ -1,0 +1,4 @@
+== groute
+design area: 3.399606498533103e-7 um^2
+SCENE slow setup_wns_ns 0.042 hold_wns_ns 0.055 setup_tns_ns 0.000 hold_tns_ns 0.000
+SCENE fast setup_wns_ns 4.078 hold_wns_ns 0.050 setup_tns_ns 0.000 hold_tns_ns 0.000
