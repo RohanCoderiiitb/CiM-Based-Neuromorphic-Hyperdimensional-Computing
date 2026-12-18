@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 d = json.load(open(ROOT / "studies/crossbar/results/macro_512x32/mc_packed_read_s8.json"))
 GS = 0.0155
 series = [(0.0453, "#0891B2", "o", "-", "σ$_{lnG}$ = 0.045 (program-verify)"),
-          (0.066, "#7C3AED", "s", "--", "σ$_{lnG}$ = 0.066 (after drift)"),
+          (0.066, "#7C3AED", "s", "--", "σ$_{lnG}$ = 0.066 (loose verify)"),
           (0.08, "#F97316", "^", ":", "σ$_{lnG}$ = 0.080 (stress)")]
 
 plt.rcParams.update({"font.size": 9, "font.family": "DejaVu Sans"})

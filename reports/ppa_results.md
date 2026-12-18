@@ -170,7 +170,7 @@ DVS-Gesture recordings are long (about 407,000 events), so the chip is limited b
 - a Newton column solver and the nearest-level ladder.
 
 Results:
-- **0 errors in 10 million reads** at sigma_lnG 0.0453 and at 0.066 (drift-inflated), for every gain spread. That is below 3 x 10^-7 per read at 95 % confidence.
+- **0 errors in 10 million reads** at sigma_lnG 0.0453 and at 0.066 (the looser 4-read verify of Phase 1D-ii: ±10 % window, 8 pulses), for every gain spread. That is below 3 x 10^-7 per read at 95 % confidence.
 - The worst read lands 0.72 half-steps from its correct level at 0.0453, and 0.94 at 0.066; 1.0 would be an error.
 - The detector itself is checked: errors appear at sigma_lnG 0.08.
 
